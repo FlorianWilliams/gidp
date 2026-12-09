@@ -58,16 +58,16 @@ export function truthful(c:Claim,held:JSONValue|undefined,p:Profile,h:Record<str
   const overlap=attr?.bounds_exclusive?Math.max(a[0],b[0])<Math.min(a[1],b[1]):Math.max(a[0],b[0])<=Math.min(a[1],b[1]);
   return overlap?'compatible':'incompatible';
  }
- if(c.operator==='compatible_with'&&c.key==='ticket_eur'&&p.profile.id==='gidp.profile.co-investment'){
+ // A joint predicate's point form (profile format): is this one candidate value inside the holder's own value?
+ if(p.qualification.joint_predicates?.some(j=>j.wire?.key===c.key&&j.wire?.operator===c.operator&&j.wire?.value==='point')){
   const b=interval(held);if(!b||typeof c.value!=='number'||!Number.isFinite(c.value))return'unknown';
   return(c.value>=b[0]&&c.value<=b[1])?'compatible':'incompatible';
  }
  return'unknown';
 }
 export function hierarchy(i:Interest,p:Profile,key:string):Record<string,string>{
- const h:Record<string,string>={};
- if(p.profile.id==='gidp.profile.co-investment'&&key==='geography')for(const v of ['france','dach','benelux','nordics','southern_europe'])h[v]='europe';
- return{...h,...i.hierarchies[key]};
+ // Section 14.2: the hierarchy belongs to the Standing Interest; the profile supplies none.
+ void p;return{...i.hierarchies[key]};
 }
 export function coarsen(r:Result,c:Class,allowed:readonly Result[]):Result{
  const desired=r==='compatible'&&c==='evaluation_only'?'conditionally_compatible':r;

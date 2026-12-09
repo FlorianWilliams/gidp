@@ -124,12 +124,21 @@ export class Agent {
   const ids=new Set<string>(),withdraw=new Set<string>();
   for(const c of r.claims){
    const k=propositionKey(sender,c.claim_id);if(ids.has(k)||s.propositions.has(k))this.refuse('§14.2','claim_id already used by sender');ids.add(k);
-   for(const old of c.supersedes??[]){const ok=propositionKey(sender,old),p=s.propositions.get(ok);if(!p||!p.active||!p.result||p.result==='incompatible'||withdraw.has(ok))this.refuse('§14.2','Invalid supersedes');withdraw.add(ok);}
+   for(const old of c.supersedes??[]){const ok=propositionKey(sender,old),p=s.propositions.get(ok);if(!p||!p.active||(!p.result&&!this.expiredUnanswered(s,sender,old))||p.result==='incompatible'||withdraw.has(ok))this.refuse('§14.2','Invalid supersedes');withdraw.add(ok);}
   }
   for(const k of withdraw)s.propositions.get(k)!.active=false;
   for(const c of r.claims){s.propositions.set(propositionKey(sender,c.claim_id),{sender,claim:clone(c),active:true,requires:[]});
    if(sender!==this.id&&c.key==='conditional_on'){const v=Array.isArray(c.value)?c.value:[c.value];for(const x of v)if(typeof x==='string')s.learnedDependencies.add(x);}
   }
+ }
+ // 0.2 draft (session model, Unanswered propositions): the sender of a claim whose request expired without a terminal may supersede it.
+ private expiredUnanswered(s:Session,sender:string,claimId:string):boolean{
+  const records=sender===this.id?s.outgoing:s.incoming;
+  for(const rec of records.values()){
+   if(rec.message.type!=='CompatibilityRequest'||!rec.message.claims.some(c=>c.claim_id===claimId))continue;
+   return rec.terminal||this.bus.now()>=Date.parse(rec.message.expires_at);
+  }
+  return false;
  }
  private standing(s:Session){return[...s.propositions.values()].filter(p=>p.active);}
  private eligibility(s:Session):boolean{
@@ -137,10 +146,11 @@ export class Agent {
   const keys=new Set(props.map(p=>p.claim.key));
   if(unique([...s.profile.qualification.required_dimensions,...this.interest.required_dimensions]).some(k=>!keys.has(k)))return false;
   for(const joint of s.profile.qualification.joint_predicates??[]){
-   if(s.profile.profile.id==='gidp.profile.co-investment'&&joint.name==='ticket_meets'){
-    const candidates=props.filter(p=>p.claim.key==='ticket_eur'&&p.claim.operator==='compatible_with'&&typeof p.claim.value==='number'&&p.result==='compatible');
-    if(!candidates.some(a=>candidates.some(b=>a.sender!==b.sender&&a.claim.value===b.claim.value)))return false;
-   }else return false; // Undefined profile predicate cannot be assumed true.
+   // The predicate's wire form (profile format): compatible answers on its key and operator, in each direction on the same value, or in one.
+   const w=joint.wire;if(!w)return false; // A predicate with no wire form cannot be assumed true.
+   const candidates=props.filter(p=>p.claim.key===w.key&&p.claim.operator===w.operator&&p.result==='compatible');
+   const holds=w.satisfied_when==='one_direction'?candidates.length>0:candidates.some(a=>candidates.some(b=>a.sender!==b.sender&&canonical(a.claim.value)===canonical(b.claim.value)));
+   if(!holds)return false;
   }
   return true;
  }

@@ -71,6 +71,15 @@ function handle(cmd:any):unknown{
    if(rec)link.offset+=Math.max(0,Date.parse(rec.message.expires_at)-link.now()+1);
    need().tick();return {};
   }
+  case 'expire_received':{
+   // The held request's deadline has passed for the responder too. The
+   // peer's clock is not moved: the other implementation runs on the wall
+   // clock, and a skew would expire its next request here. The record is
+   // discharged as tick() discharges an expired held question (§16.3).
+   const rec=need().sessions.get(sid())?.incoming.get(cmd.request_id);
+   if(rec&&rec.hold&&!rec.terminal){rec.terminal=true;rec.hold=false;}
+   return {};
+  }
   case 'set_authority':need().interest.authority[cmd.level as Level]=cmd.value;return {};
   case 'qualify':need().qualify(sid());return {qualified:need().observe(sid()).qualified_locally};
   case 'observe':{

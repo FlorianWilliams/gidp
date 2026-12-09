@@ -96,6 +96,29 @@ test('§16.2 E-16 an unverified level is treated as absent, the handoff stands, 
   void B;
  }
 });
+test('no profile-specific code: renaming the profile and its joint predicate changes nothing on the wire',()=>{
+ const base=JSON.parse(readFileSync(new URL('../../profiles/co-investment-0.1.profile.json',import.meta.url),'utf8')) as Profile;
+ const renamed=JSON.parse(JSON.stringify(base)) as Profile;
+ (renamed.profile as any).id='example.profile.renamed';
+ for(const j of renamed.qualification.joint_predicates??[])(j as any).name='renamed_'+j.name;
+ const domains:Record<string,any[]>={ticket_eur:[{min:10000,max:100000},{min:100000,max:500000},{min:200000,max:800000},{min:1000000,max:2000000}],lead_commitment_eur:[250000,500000,1000000,2000000]};
+ const run=(profile:Profile,hierarchy:boolean)=>{
+  const fx=(ticket:any):Fixture=>({conditions:{sector:['ai_infrastructure'],geography:['europe'],ticket_eur:ticket,lead_commitment_eur:1000000,stage:'seed'},
+   policy:{sector:'discovery',geography:'discovery',stage:'discovery',ticket_eur:'evaluation_only',lead_commitment_eur:'evaluation_only'},
+   authority:{PROBE:true,DISCLOSE:true,INTRODUCE:true,COMMIT:false},...(hierarchy?{hierarchies:{geography:{france:'europe'}}}:{})});
+  const dir=mkdtempSync(join(tmpdir(),'gidp-rename-'));
+  const bus=new MemoryLink();const opts={profile,budget:new BudgetStore(join(dir,'l.json')),budgetDomains:domains,coarsenEvaluationOnly:false};
+  const A=bus.add('A',fx({min:100000,max:500000}),{...opts,profileRole:'follower'}),B=bus.add('B',fx({min:200000,max:800000}),{...opts,profileRole:'round'});
+  const id=A.open('B',{purpose:'co_investment'});bus.flush();
+  const qs=()=>[{key:'sector',operator:'intersects',value:['ai_infrastructure']},{key:'geography',operator:'intersects',value:['france']},{key:'stage',operator:'equals',value:'seed'},{key:'ticket_eur',operator:'compatible_with',value:300000},{key:'lead_commitment_eur',operator:'overlaps',value:{min:500000,max:2000000}}];
+  const step=(f:()=>void)=>{try{f();}catch(e){if(!(e instanceof Error)||e.message!=='Terminal session')throw e;}bus.flush();};
+  step(()=>A.ask(id,qs()));step(()=>B.ask(id,qs()));step(()=>A.ask(id,[{key:'stage',operator:'equals',value:'seed'}]));
+  const results=(messages(bus,'CompatibilityResponse') as any[]).map(m=>m.results.map((r:any)=>r.result));
+  return {results,A:A.observe(id).state,B:B.observe(id).state};
+ };
+ for(const hierarchy of [true,false])assert.deepEqual(run(renamed,hierarchy),run(base,hierarchy));
+ assert.equal(run(base,true).A,'QUALIFIED');
+});
 test('§14.7 handoff requires action and target-specific consent',()=>{
  const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});A.ask(id,[compatible()]);bus.flush();
  assert.throws(()=>A.handoff(id,{kind:'protocol',protocol_ref:'target'}));A.requestConsent(id,'handoff',['target']);bus.flush();assert.throws(()=>A.handoff(id,{kind:'protocol',protocol_ref:'other'}));A.handoff(id,{kind:'protocol',protocol_ref:'target'});bus.flush();assert.equal(A.observe(id).close_reason,'completed');assert.equal(messages(bus,'Handoff').length,1);
@@ -114,6 +137,19 @@ test('§14.4 verified condition terminates without duplicate request',()=>{
 });
 test('§§14,16.3 held PROBE expires without a response',()=>{
  const {A,B,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});B.interest.authority.PROBE='approval_required';A.ask(id,[compatible()]);bus.flush();bus.advance(300001);assert.equal(messages(bus,'CompatibilityResponse').length,0);assert.equal(A.observe(id).session_status,'open');
+});
+test('0.2 draft: an expired unanswered claim may be superseded by its sender, a live one may not',()=>{
+ for(const expire of [false,true]){
+  const {A,B,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});B.interest.authority.PROBE='approval_required';
+  A.ask(id,[{...compatible(),claim_id:'c1'}]);bus.flush();
+  if(expire)bus.advance(300001);
+  const again=()=>A.ask(id,[{...compatible(),claim_id:'c2',supersedes:['c1']}]);
+  if(!expire){assert.throws(again);continue;}
+  B.interest.authority.PROBE=true;again();bus.flush();
+  const props=A.observe(id).propositions;
+  assert.deepEqual(props.map(p=>[p.claim_id,p.result]),[['c2','compatible']]);
+  assert.notEqual(B.observe(id).state,'CLOSED');
+ }
 });
 test('§16.3 conditional PROBE holds SessionOpen under D18',()=>{
  const {A,B,bus,id}=pair({}, {authority:{PROBE:'approval_required'}});assert.equal(A.observe(id).state,'REQUESTED');B.principalAnswers(id,true);bus.flush();assert.equal(A.observe(id).state,'PROBING');

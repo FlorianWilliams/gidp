@@ -271,7 +271,11 @@ class Run:
 
     def step_expire_ask(self, n, step, spec):
         asker, rid = self.last_held_ask
+        receiver = "B" if asker == "A" else "A"
         self.call(asker, {"op": "expire", "request_id": rid})
+        # The deadline passes for the responder too: the question it holds
+        # for a PROBE approval expires there (Section 16.3).
+        self.call(receiver, {"op": "expire_received", "request_id": rid})
 
     def step_request_disclosure(self, n, step, spec):
         asker = spec["from"]

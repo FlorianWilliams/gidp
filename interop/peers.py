@@ -355,6 +355,13 @@ class PyPeer:
             claim_ids=[c.claim_id for c in getattr(request, "claims", [])],
         )
 
+    def op_expire_received(self, cmd, out, notes):
+        # A held question whose deadline passed: no answer follows, and the
+        # proposition stays unanswered on this side (Section 16.3).
+        rid = cmd["request_id"]
+        self.held_probes.pop(rid, None)
+        self.agent._held_probes.pop(rid, None)
+
     def op_set_authority(self, cmd, out, notes):
         levels = self.agent.standing_interest.authority.levels
         levels[Authority[cmd["level"]]] = _authority_value(cmd["value"])

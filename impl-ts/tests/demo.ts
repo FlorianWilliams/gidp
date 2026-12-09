@@ -15,7 +15,8 @@ const domains:Record<string,JSONValue[]>={ticket_eur:[
 const fixture=(ticket:JSONValue):Fixture=>({
  conditions:{sector:['ai_infrastructure'],geography:['europe'],ticket_eur:ticket,lead_commitment_eur:1000000,stage:'seed',principal_identity:'Private Principal'},
  policy:{sector:'discovery',geography:'discovery',stage:'discovery',ticket_eur:'evaluation_only',lead_commitment_eur:'evaluation_only',principal_identity:'session/principal_approval'},
- authority:{PROBE:true,DISCLOSE:true,INTRODUCE:true,COMMIT:false},conditional_on:['institutional_lead_attested'],conditional_on_policy:'evaluation_only'
+ authority:{PROBE:true,DISCLOSE:true,INTRODUCE:true,COMMIT:false},conditional_on:['institutional_lead_attested'],conditional_on_policy:'evaluation_only',
+ hierarchies:{geography:{france:'europe',dach:'europe',benelux:'europe',nordics:'europe',southern_europe:'europe'}}
 });
 const bus=new MemoryLink();
 const options={profile,budget:new BudgetStore(ledger),budgetDomains:domains,coarsenEvaluationOnly:false};
