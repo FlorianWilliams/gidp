@@ -204,6 +204,52 @@ Policy, and a responder applies the lower of the two. The refusal still
 depends only on the questions and the answers given, since the Principal's
 budget is fixed before the session.
 
+## A share of the budget per requester
+
+**The problem.** The ledger is kept per Standing Interest and not per
+counterparty, because a per-counterparty allowance multiplies with the
+identities an attacker can mint (Section 24.4). The same choice lets one
+counterparty spend the whole balance: a requester that asks enough
+questions first leaves nothing for the honest counterparties that come
+after it, which refuses their qualification path without any of them
+having probed. The validator check above guarantees the path from a
+fresh ledger and no further.
+
+**The rule for 0.2.** The ledger stays the bound on what the Standing
+Interest concedes, to everyone, and nothing below loosens it. Under it, a
+responder MAY hold a quota per requester: the most of the balance that
+one requester may spend. A requester is identified for this purpose by a
+Principal attestation when one is presented, and the quota is counted per
+attested Principal, across its sessions and across the Agents that
+present the same attestation. Requests that present none are counted
+together, as one requester, so that unattested identities share one quota
+and minting them buys nothing. An attestation therefore changes which
+quota a request draws on and never the size of the ledger it draws from.
+
+**The slot.** `SessionOpen.trust_context` gains an optional field,
+`principal_attestation`: an opaque, binding-specific reference, in the
+sense of Section 20, asserting that the initiator acts for a Principal and
+naming that Principal by a pseudonym the responder can compare across
+sessions. This draft does not say who issues it, how it is verified, or
+what it costs to obtain; those belong to the binding and the deployment,
+and an implementation MUST NOT require one specific issuer as a condition
+of interoperating (Section 20). A responder that cannot verify an
+attestation counts the request as unattested.
+
+**What it must not carry.** The pseudonym is not `principal_identity`.
+An attestation that named the Principal would disclose identity at
+session opening, before qualification and without the `reveal_identity`
+consent that Section 10.6 requires. The pseudonym SHOULD be specific to
+the responder, so that two responders cannot link the same requester by
+comparing what they were shown.
+
+**What it does not bound.** The quota allocates the budget; it is not a
+second guarantee. The leakage bound remains the ledger's, over all
+requesters together. A deployment in which attestations are free to
+obtain has the counterparty allowance of Section 24.4 again, in the
+quota's place, and a deployment SHOULD state what an attestation costs to
+obtain when it relies on the quota.
+
 ## Composing the two
 
 The lattice is stateless and cannot be drained; the budget is stateful and
@@ -245,7 +291,12 @@ so where they cite them.
    for scalars, pairs of cells for ranges); a validator check that each
    joint predicate fits the budget from a fresh ledger; the manifest's
    bits as a ceiling that a Principal may lower.
-5. Conformance: the cell property test and the zero-bit budget test become
+5. Section 20 and Section 14.1: an optional `principal_attestation` in
+   `trust_context`, naming the Principal by a responder-specific
+   pseudonym; Section 24.4: a quota per attested Principal under the
+   Standing Interest's ledger, with unattested requests counted as one
+   requester.
+6. Conformance: the cell property test and the zero-bit budget test become
    conformance scenarios, runnable against any implementation.
 
 ## Open questions
@@ -263,6 +314,10 @@ so where they cite them.
 - Coarsening. Section 15.4's coarsening is not simulatable (Section 24.3).
   Whether 0.2 should forbid it on budgeted attributes, where the budget
   already governs what is conceded, is open.
+- The size of a requester's quota. A quota below the cost of one
+  qualification path refuses honest requesters; one at the whole balance
+  is no quota. Whether the profile should declare it, as it declares the
+  bits, or leave it to the Principal is open.
 
 ## What the reference implementation does today
 
@@ -276,5 +331,7 @@ of cells for a `range`), one ledger per profile and Standing Interest held
 in memory, and the validator checks that every candidate of a joint
 predicate fits the budget. Not yet implemented: total domains, enumerated
 domains, points for `range` attributes under a lattice, a lattice over
-declared edges, a Principal's lower budget, a ledger that survives restarts
-and replicas, and the two conformance scenarios.
+declared edges, a ledger that survives restarts and replicas, the quota
+per requester, and the two conformance scenarios. A Principal's lower
+budget, declared in its Disclosure Policy as `budget_bits`, is applied
+on this branch.
