@@ -47,6 +47,7 @@ from gidp.vocab import (  # noqa: E402
     Authority,
     AuthorityValue,
     ClaimOperator,
+    ClaimResult,
     ConsentAction,
     Feature,
     Surface,
@@ -306,3 +307,115 @@ def test_request_ids_are_unique_within_the_session(length):
     for sequence in product(_REQUESTS, repeat=length):
         ids = _request_ids(sequence)
         assert len(ids) == len(set(ids)), (sequence, ids)
+
+
+# -- a profile's budget: no questioner learns more than the manifest allows --
+#
+# E-18. The oracle does not use the library: it computes, by interval
+# arithmetic over the hypothesis space the manifest declares, which
+# hypotheses are consistent with the answers that crossed the wire, and
+# checks that their number never falls below the prior over 2^bits. It also
+# checks that a refusal depends only on the questions and answers so far.
+
+PROFILES = Path(__file__).resolve().parents[2] / "profiles"
+
+
+def _budget_manifest() -> dict[str, Any]:
+    import json
+
+    return json.loads((PROFILES / "co-investment-0.1.profile.json").read_text())
+
+
+def _oracle_space(manifest: dict[str, Any], key: str) -> list[tuple[int, int]]:
+    spec = manifest["budget"]["granularity"][key]
+    edges = spec["edges"]
+    return [
+        (edges[i], edges[j + 1] - 1)
+        for i in range(len(edges) - 1)
+        for j in range(i, len(edges) - 1)
+    ]
+
+
+def _oracle_yes(band: tuple[int, int], claim: Claim) -> bool:
+    low, high = band
+    if claim.operator is ClaimOperator.COMPATIBLE_WITH:
+        return low <= claim.value <= high
+    return low <= claim.value["max"] and high >= claim.value["min"]
+
+
+def _budget_claims(manifest: dict[str, Any]) -> list[Claim]:
+    edges = manifest["budget"]["granularity"]["ticket_eur"]["edges"]
+    points = [
+        Claim(key="ticket_eur", operator=ClaimOperator.COMPATIBLE_WITH, value=edges[k])
+        for k in (0, 4, 8)
+    ]
+    bands = [
+        Claim(
+            key="ticket_eur",
+            operator=ClaimOperator.OVERLAPS,
+            value={"min": edges[a], "max": edges[b] - 1},
+        )
+        for a, b in ((0, 3), (3, 6))
+    ]
+    return points + bands
+
+
+def _ask_across_sessions(manifest, value, claims) -> list[ClaimResult]:
+    """One responder holding `value`, asked `claims` one per session, by a
+    new counterparty each time: the budget is per Standing Interest, so a
+    new session or a new questioner does not reset it."""
+    from test_profiles import SAMPLE_VALUES, _agent_from_manifest
+
+    profile_id = manifest["profile"]["id"]
+    sample = dict(SAMPLE_VALUES[profile_id])
+    sample["ticket_eur"] = {"min": value[0], "max": value[1]}
+    responder = _agent_from_manifest("R", manifest)
+    responder.standing_interest.interest.conditions.update(sample)
+    answers = []
+    for n, claim in enumerate(claims):
+        asker = _agent_from_manifest(f"Q{n}", manifest)
+        asker.confirm_accept(
+            responder.handle_session_open(
+                asker.open_session(f"s-{n}", purpose="probe", profile=profile_id)
+            )
+        )
+        request = asker.ask([claim.model_copy()])
+        response = responder.handle_compatibility_request(request)
+        answers.append(response.results[0].result)
+    return answers
+
+
+@pytest.mark.parametrize("length", [1, 2, 3])
+def test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals(length):
+    import itertools
+
+    manifest = _budget_manifest()
+    space = _oracle_space(manifest, "ticket_eur")
+    bits = manifest["budget"]["bits_per_attribute"]["ticket_eur"]
+    claims = _budget_claims(manifest)
+    decisions: dict[tuple, set[bool]] = {}
+    for sequence in itertools.product(claims, repeat=length):
+        for value in space:
+            answers = _ask_across_sessions(manifest, value, sequence)
+            consistent = [
+                band
+                for band in space
+                if all(
+                    answer is ClaimResult.DECLINED
+                    or (answer is not ClaimResult.INCOMPATIBLE)
+                    == _oracle_yes(band, claim)
+                    for claim, answer in zip(sequence, answers, strict=True)
+                )
+            ]
+            assert value in consistent
+            revealed = log2(len(space)) - log2(len(consistent))
+            assert revealed <= bits + 1e-9, (sequence, value, answers, revealed)
+            for n in range(length):
+                history = tuple(
+                    (id(c), a) for c, a in zip(sequence[:n], answers[:n], strict=True)
+                ) + (id(sequence[n]),)
+                decisions.setdefault(history, set()).add(
+                    answers[n] is ClaimResult.DECLINED
+                )
+    for history, refused in decisions.items():
+        assert len(refused) == 1, ("a refusal depended on the value", history)

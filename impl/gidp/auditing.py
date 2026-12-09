@@ -34,6 +34,7 @@ Measured against each other in `baselines/frontier.py`.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import log2
 from typing import Any, Protocol
@@ -221,3 +222,90 @@ class BitBudget:
         }
         if narrowed:
             self.posterior[claim.key] = narrowed
+
+
+class BudgetDomainError(ValueError):
+    """A budgeted attribute holds a value outside the hypothesis space the
+    profile declares. Raised, never answered, like `LatticeDomainError`: a
+    refusal given only in that case would tell the querent where the value
+    is not (disclosure-controls draft, E-18)."""
+
+
+@dataclass
+class ProfileBudget:
+    """A profile's information budget in force (FORMAT.md `budget`; E-18).
+
+    One ledger per Standing Interest and attribute: the indices of the
+    declared hypotheses still consistent with the answers given. Before
+    answering, the responder partitions them by the answer each would
+    produce and declines if any part would leave the posterior more than
+    `bits` below the prior. `answer` is the responder's own decision
+    function, so the budget measures what the responder would say and not
+    a model of it (disclosure-controls draft: the decision and the answer
+    are the same function)."""
+
+    hypotheses: dict[str, tuple[Any, ...]]
+    bits: dict[str, float]
+    answer: Callable[[StandingInterest, Claim], ClaimResult]
+    posterior: dict[str, set[int]] = field(default_factory=dict)
+
+    def _alive(self, key: str) -> set[int]:
+        if key not in self.posterior:
+            self.posterior[key] = set(range(len(self.hypotheses[key])))
+        return self.posterior[key]
+
+    def _check_domain(self, interest: StandingInterest, key: str) -> None:
+        value = interest.interest.conditions.get(key)
+        if value is not None and value not in self.hypotheses[key]:
+            raise BudgetDomainError(
+                f"{key}: the private value is outside the hypothesis space "
+                "the profile declares; fix the configuration (E-18)"
+            )
+
+    def _partition(
+        self, claim: Claim, interest: StandingInterest
+    ) -> dict[ClaimResult, set[int]]:
+        parts: dict[ClaimResult, set[int]] = {}
+        hypotheses = self.hypotheses[claim.key]
+        alive = self._alive(claim.key)
+        if not alive:
+            return parts
+        # One copy, the value substituted in place for each hypothesis where
+        # the evaluator reads it (P-06): the same substitution as `_as_if`.
+        candidate = BitBudget._as_if(interest, claim.key, hypotheses[next(iter(alive))])
+        for index in alive:
+            value = hypotheses[index]
+            if claim.key in DEPENDENCY_KEYS:
+                setattr(candidate.interest, claim.key, list(value))
+            else:
+                candidate.interest.conditions[claim.key] = value
+            parts.setdefault(self.answer(candidate, claim), set()).add(index)
+        return parts
+
+    def disclosed(self, key: str) -> float:
+        if key not in self.hypotheses:
+            return 0.0
+        return log2(len(self.hypotheses[key])) - log2(len(self._alive(key)))
+
+    def admits(self, claim: Claim, interest: StandingInterest) -> bool:
+        if claim.key not in self.hypotheses:
+            return True
+        self._check_domain(interest, claim.key)
+        prior = log2(len(self.hypotheses[claim.key]))
+        limit = self.bits.get(claim.key, 0.0) + 1e-9
+        return all(
+            prior - log2(len(part)) <= limit
+            for part in self._partition(claim, interest).values()
+        )
+
+    def record(
+        self, claim: Claim, interest: StandingInterest, result: ClaimResult
+    ) -> None:
+        if claim.key not in self.hypotheses or result is ClaimResult.DECLINED:
+            return
+        part = self._partition(claim, interest).get(result)
+        if not part:
+            raise BudgetDomainError(
+                f"{claim.key}: an answer no declared hypothesis gives (E-18)"
+            )
+        self.posterior[claim.key] = part

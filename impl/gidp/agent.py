@@ -21,7 +21,7 @@ from itertools import count
 from typing import Any
 from uuid import uuid4
 
-from .auditing import DisclosureAudit
+from .auditing import DisclosureAudit, ProfileBudget
 from .evaluation import LocalEvaluation, choose_result, evaluate_claim
 from .objects import (
     Claim,
@@ -152,6 +152,13 @@ class Agent:
     #: Profile manifests this Agent implements, by profile id (Section 21,
     #: profiles/FORMAT.md). `core` is always implemented and is not listed.
     profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: The budget each profile declares, one ledger per (profile, Standing
+    #: Interest): a new session or a new counterparty does not reset it
+    #: (Section 24.3; E-18). Held in memory; a deployment that restarts or
+    #: replicates the Agent must persist and share it.
+    profile_budgets: dict[tuple[str, str], ProfileBudget] = field(
+        default_factory=dict
+    )
     _ids: Any = field(default_factory=lambda: count(1))
 
     # -- helpers -----------------------------------------------------------
@@ -294,6 +301,55 @@ class Agent:
             from .profile import apply_qualification
 
             apply_qualification(self.session, manifest)
+            if manifest.get("budget", {}).get("bits_per_attribute"):
+                self._profile_budget_for(self.session.profile, manifest)
+
+    def _profile_budget_for(
+        self, profile: str, manifest: dict[str, Any]
+    ) -> ProfileBudget:
+        from .profile import budgeted_bits, hypothesis_space
+
+        key = (profile, self.standing_interest.id)
+        if key not in self.profile_budgets:
+            bits = budgeted_bits(manifest)
+            self.profile_budgets[key] = ProfileBudget(
+                hypotheses={k: hypothesis_space(manifest, k) for k in bits},
+                bits=bits,
+                answer=self._result_for,
+            )
+        return self.profile_budgets[key]
+
+    def _profile_budget(self) -> ProfileBudget | None:
+        if self.session is None:
+            return None
+        return self.profile_budgets.get(
+            (self.session.profile, self.standing_interest.id)
+        )
+
+    def _evaluate(
+        self, interest: StandingInterest, claim: Claim
+    ) -> tuple[LocalEvaluation, bool]:
+        """Evaluate a claim as this Agent answers it; the flag says whether
+        the answer is exact (a joint predicate's point test)."""
+        assert self.session is not None
+        predicate = self.session.joint_predicate_for(claim.key, claim.operator.value)
+        if predicate is not None and predicate.value_form == "point":
+            # A profile's joint predicate (FORMAT.md): does this one
+            # candidate value satisfy our private value? Answered
+            # truthfully. Coarsening is a permitted deviation
+            # (15.5), and here it would erase the fact asked.
+            candidate = claim.model_copy(update={
+                "operator": ClaimOperator.OVERLAPS,
+                "value": {"min": claim.value, "max": claim.value},
+            })
+            return evaluate_claim(interest, candidate), True
+        return evaluate_claim(interest, claim), False
+
+    def _result_for(self, interest: StandingInterest, claim: Claim) -> ClaimResult:
+        """What this Agent would answer, budget aside: the function the
+        profile budget simulates, so that it measures what is said."""
+        evaluation, exact = self._evaluate(interest, claim)
+        return self._answer(evaluation, over_budget=False, exact=exact)
 
     def confirm_accept(self, accept: SessionAccept) -> None:
         assert self.session is not None
@@ -448,8 +504,13 @@ class Agent:
         for claim in request.claims:
             self.queries_answered += 1
             over_budget = self.queries_answered > self.query_budget
-            if self.disclosure_audit is not None and not self.disclosure_audit.admits(
-                claim, self.standing_interest
+            profile_budget = self._profile_budget()
+            if (
+                self.disclosure_audit is not None
+                and not self.disclosure_audit.admits(claim, self.standing_interest)
+            ) or (
+                profile_budget is not None
+                and not profile_budget.admits(claim, self.standing_interest)
             ):
                 # Section 18: a refusal implies nothing, and this one implies
                 # less than most, since an observer can reproduce the decision.
@@ -466,27 +527,12 @@ class Agent:
                 # Section 16.3: INTRODUCE is re-read at every use (E-02).
                 result = ClaimResult.DECLINED
             else:
-                predicate = self.session.joint_predicate_for(
-                    claim.key, claim.operator.value
-                )
-                if predicate is not None and predicate.value_form == "point":
-                    # A profile's joint predicate (FORMAT.md): does this one
-                    # candidate value satisfy our private value? Answered
-                    # truthfully. Coarsening is a permitted deviation
-                    # (15.5), and here it would erase the fact asked.
-                    candidate = claim.model_copy(update={
-                        "operator": ClaimOperator.OVERLAPS,
-                        "value": {"min": claim.value, "max": claim.value},
-                    })
-                    evaluation = evaluate_claim(self.standing_interest, candidate)
-                    result = self._answer(
-                        evaluation, over_budget=over_budget, exact=True
-                    )
-                else:
-                    evaluation = evaluate_claim(self.standing_interest, claim)
-                    result = self._answer(evaluation, over_budget=over_budget)
+                evaluation, exact = self._evaluate(self.standing_interest, claim)
+                result = self._answer(evaluation, over_budget=over_budget, exact=exact)
                 if self.disclosure_audit is not None:
                     self.disclosure_audit.record(claim, self.standing_interest, result)
+                if profile_budget is not None:
+                    profile_budget.record(claim, self.standing_interest, result)
             assert claim.claim_id is not None
             outcomes.append(
                 ClaimOutcome(key=claim.key, claim_id=claim.claim_id, result=result)

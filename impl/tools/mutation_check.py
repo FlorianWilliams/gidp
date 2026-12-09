@@ -316,8 +316,8 @@ MUTATIONS = (
     Mutation(
         "an audited claim off the lattice is declined (24.3)",
         "gidp/agent.py",
-        "            if self.disclosure_audit is not None and not self.disclosure_audit.admits(",
-        "            if False and not self.disclosure_audit.admits(",
+        "                and not self.disclosure_audit.admits(claim, self.standing_interest)",
+        "                and False",
     ),
     Mutation(
         "a refusal costs nothing, so it is not a channel (24.3)",
@@ -348,6 +348,24 @@ MUTATIONS = (
         "gidp/agent.py",
         "            apply_qualification(self.session, manifest)",
         "            pass",
+    ),
+    Mutation(
+        "a profile's budget is in force under its sessions (24.3, E-18)",
+        "gidp/agent.py",
+        "                self._profile_budget_for(self.session.profile, manifest)",
+        "                pass",
+    ),
+    Mutation(
+        "a profile's budget binds at its declared bits (24.3, E-18)",
+        "gidp/auditing.py",
+        "        limit = self.bits.get(claim.key, 0.0) + 1e-9",
+        '        limit = float("inf")',
+    ),
+    Mutation(
+        "a new session does not reset a profile's budget (24.3, E-18)",
+        "gidp/agent.py",
+        "        key = (profile, self.standing_interest.id)",
+        "        key = (profile, self.session.session_id if self.session else '')",
     ),
 )
 
