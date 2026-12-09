@@ -66,14 +66,16 @@ under the co-investment profile, between two peer processes: side A by one
 implementation and side B by the other, in all four pairings, over JSON
 only, each object validated against the exported schemas. The harness, the
 adapter around the reference and the TypeScript peer were written by a
-language model. The TypeScript engine was changed in one place, declared in
-its README: the shape of a value is now read from the manifest (E-20).
+language model. The TypeScript engine was changed where its README
+declares: it reads a value's shape and a joint predicate from the
+manifest and no longer contains code for one profile (E-20), treats an
+unevidenced Handoff level as absent (E-16), and applies the 0.2
+supersession of an expired claim.
 
-- 59 of 60 pairings passed on the 0.1 scenarios, and 20 of 20 under the
+- 60 of 60 pairings passed on the 0.1 scenarios, 8 of 8 on the two
+  scenarios of the 0.2 session-model draft, and 20 of 20 under the
   profile, one scenario spending its budget and one asking about the lead
-  floor. The remaining failure is a gap in the specification: a Handoff
-  has no way to mark an authority level as unevidenced, and the two
-  implementations treat an unevidenced `authorized_scope` differently.
+  floor.
 - The first run found two defects in this reference implementation
   (identifiers repeated across the two sides of a session; no way to
   declare a profile on the wire), both corrected; two scenarios whose
@@ -81,8 +83,11 @@ its README: the shape of a value is now read from the manifest (E-20).
   triggered, both repaired; a profile budget enforced by one implementation
   only, which the profile format could not let both enforce, corrected in
   the format and the reference; a profile whose meaning on a scalar
-  requirement was left to code, now declared in the manifest; and an `incompatible` transition the reference leaves to its
-  caller. Details: `impl/SPEC-ISSUES.md`, E-13 to E-20.
+  requirement was left to code, now declared in the manifest; a Handoff
+  that could not mark a level as unevidenced, now decided for 0.2; an
+  `incompatible` transition the reference leaves to its caller; and a
+  session expiry that 0.1 names without a field. Details:
+  `impl/SPEC-ISSUES.md`, E-13 to E-21.
 
 What this does not show: that the specification is complete, that the
 budgets of Section 24.3 agree between implementations beyond the one

@@ -93,6 +93,14 @@ clears the pending axis and `CLOSED` admits nothing that would reopen it.
 | `Handoff` | QUALIFIED→HANDED_OFF, **both directions quiescent** (0.2 semantics, below), its consent granted | — | — |
 | `SessionClose` / session expiry | →CLOSED | cleared | a Principal decision still in flight outside the session produces nothing on any axis when it lands |
 
+**Open (E-21): which deadline is the session's.** Section 17.2 closes a
+session on its expiry and no field carries it. One implementation reads
+it as the earlier of the SessionOpen and SessionAccept deadlines, which
+then serve two purposes: the deadline for answering the open, and the
+life of the session. 0.2 should either state that reading or give the
+session's expiry a field of its own; either way a request's deadline
+should fall before it, or the deadline rules above never apply.
+
 ## Unanswered propositions
 
 A claim stands without a result in two cases: a question of ours whose

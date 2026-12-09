@@ -19,7 +19,7 @@ once. The journal is [`DECISIONS.md`](DECISIONS.md). It declares two
 exceptions to the rule of recording before coding (D15, R03).
 
 What happened next is in `impl/SPEC-ISSUES.md`: E-01 to E-12 for what the
-evaluation found in October, E-13 to E-20 for what running the two
+evaluation found in October, E-13 to E-21 for what running the two
 implementations against each other found in December 2026.
 
 **Changed since, by a language model, and declared here:**
@@ -43,10 +43,17 @@ implementations against each other found in December 2026.
   engine read the co-investment lead as a floor in code written for that
   profile alone. It now reads the attribute's `shape` from the manifest
   and the agent's side under the profile (`profileRole`), as the profile
-  format requires; `tests/demo.ts` gives each side its role. The other
-  profile-specific code of the engine (the `ticket_meets` check, the
-  `compatible_with` reading of a ticket amount, the geography hierarchy)
-  is unchanged;
+  format requires; `tests/demo.ts` gives each side its role;
+- the rest of the code written for the co-investment profile, in
+  `src/agent.ts`, `src/evaluate.ts` and `src/types.ts`: a joint predicate
+  is checked from its declared wire form (key, operator, `point`,
+  `satisfied_when`) instead of by its name, a `compatible_with` claim on
+  such a key is answered as a point test, and the geography hierarchy
+  comes from the Standing Interest (Section 14.2) instead of a list in the
+  engine; `tests/demo.ts` gives its fixtures that hierarchy. A test checks
+  that renaming the profile and its predicate changes nothing on the wire;
+- the 0.2 session-model draft, in `src/agent.ts`: the sender of a claim
+  whose request expired unanswered may supersede it; one test;
 - E-16, in `src/agent.ts` and `src/types.ts`: a received Handoff whose
   `authorized_scope` could not be verified closed the session
   `unsupported` (D13). Following the 0.2 draft, a carried level now counts
@@ -58,14 +65,15 @@ implementations against each other found in December 2026.
   `acceptUnevidenced` is removed. One test added to `tests/unit.ts`.
 
 Apart from those, nothing in `src/` other than the blind runner, and
-nothing in `tests/` other than the E-16 test, was changed.
+nothing in `tests/` other than the three tests named above and the
+fixtures of `tests/demo.ts`, was changed.
 
 ## Run
 
 Node.js 22.16 or later; no runtime dependency and no network.
 
 ```sh
-npm test                 # 26 tests written from the text, 1 for E-16, 15 written after the audit
+npm test                 # 26 tests written from the text, 3 added since, 15 written after the audit
 npm run corpus           # the conformance corpus, with its expectations
 npm run demo             # one co-investment session to a Handoff
 npm run validate-profile # the co-investment manifest against its schema
@@ -81,11 +89,11 @@ To run the two implementations against each other, see `../interop/`.
 
 | Run | Result |
 |---|---|
-| Unit and audit tests | 41 of 41 |
+| Unit and audit tests | 44 of 44 |
 | Corpus, 0.1 scenarios (`npm run corpus`) | 15 of 15 |
-| Corpus, scenarios of the 0.2 session-model draft | 1 of 2: scenario 14 uses the 0.2 supersession of an expired claim, which this 0.1 engine refuses |
+| Corpus, scenarios of the 0.2 session-model draft | 2 of 2 |
 | Blind run, October 2026, compared afterwards with the full corpus | 77 of 80 expected outcomes, 79 after journalled corrections; the misses were corpus defects |
-| Against the reference over JSON (`../interop/`) | see `impl/SPEC-ISSUES.md`, E-13 to E-20 |
+| Against the reference over JSON (`../interop/`) | see `impl/SPEC-ISSUES.md`, E-13 to E-21 |
 
 ## Layout
 

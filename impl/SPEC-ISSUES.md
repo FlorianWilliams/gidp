@@ -19,7 +19,7 @@ the first independent implementation, after the freeze. E-01, E-02 and E-09
 were corrected in the 0.1 reference implementation and its exported schemas;
 the other E-items concern the corpus, the profile format and the gaps recorded
 for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
-by reviews of the published releases. E-13 to E-20 were found on 9
+by reviews of the published releases. E-13 to E-21 were found on 9
 December 2026 by running the two implementations against each other, and
 are recorded at the end of this file. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
@@ -1403,7 +1403,7 @@ measure the reduction of a hypothesis space chosen for each experiment,
 not economic risk or re-identification; and the second implementation has
 not been run against this one.
 
-## E-13 to E-20 — the two implementations on one wire (9 December 2026)
+## E-13 to E-21 — the two implementations on one wire (9 December 2026)
 
 The clean-room TypeScript implementation (E-01 to E-12) is published in
 `impl-ts/`, with an interpreter for the corpus and its expectations. The
@@ -1413,11 +1413,12 @@ four pairings, carrying only JSON wire objects and validating each against
 `impl/schema/`. The corpus is the arbiter. The interpreter, the harness
 and the adapter around the reference (`interop/peers.py`) were written by
 a language model, as were the corrections below; the TypeScript engine is
-unchanged except where E-16 and E-20 say. First run, on the
+unchanged except where E-16, E-20 and its README say. First run, on the
 seventeen corpus scenarios: 61 of 68 pairings passed. After E-13 to E-15
 and E-17, and with the adapter duties listed in `interop/peers.py`: 59 of
 60 on the 0.1 scenarios (60 of 60 after E-16), 5 of 8 on the two
-scenarios of the 0.2 draft, and 12 of 12 on three co-investment scenarios played under the profile;
+scenarios of the 0.2 draft (8 of 8 once the TypeScript engine applied the
+draft's supersession of an expired claim), and 12 of 12 on three co-investment scenarios played under the profile;
 after E-18 and E-20, 20 of 20 on five. Classified as in E-01 to E-12.
 
 **E-13 — reference. Both sides could send the same `request_id`.**
@@ -1568,3 +1569,22 @@ shape and each side, against set intersection computed without the
 library; it fails on the previous reference for floors, ceilings and sides.
 One mutation. A fifth profile scenario asks the follower and the round the
 same band and expects opposite answers (20 of 20 pairings).
+
+**E-21 — specification. A session's expiry has no field.** Section 17.2
+closes a session on "expiry of the session" with reason `expired`, and no
+field says when that is. The TypeScript engine reads it as the earlier of
+the SessionOpen and SessionAccept deadlines (its D09). The reference gave
+those two messages and every request the same fifteen-minute lifetime, so
+each request it sent outlived its session by milliseconds under that
+reading, and no request could expire while the session survived, which
+is the case the 0.2 deadline semantics (scenario 14) exist for. The
+reference now gives SessionOpen and SessionAccept a sixty-minute deadline
+and keeps fifteen minutes for requests. Test: every request type, from
+both sides, expires before the earlier of the two deadlines; it fails on
+the previous reference. One mutation. Not resolved in the text: whether
+0.2 should give the session's expiry its own field or state that the
+SessionOpen and SessionAccept deadlines set it, recorded in
+`spec/drafts/session-model-0.2.md`. The harness also expired a held
+question on the asker's side only, by moving the TypeScript peer's clock;
+it now discharges the question on the responder's side too, without
+moving either clock, since the reference runs on the wall clock.
