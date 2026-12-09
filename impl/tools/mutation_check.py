@@ -331,6 +331,24 @@ MUTATIONS = (
         "        if retention is not None and retention not in self.dischargeable_retention:",
         "        if False:",
     ),
+    Mutation(
+        "a request_id is unique within the session, whichever side sends (14, E-13)",
+        "gidp/agent.py",
+        '        return f"r-{uuid4().hex[:16]}-{next(self._ids)}"',
+        '        return f"r-{next(self._ids)}"',
+    ),
+    Mutation(
+        "a responder closes a session declared under a profile it lacks (21, E-17)",
+        "gidp/agent.py",
+        "        if message.profile != PROFILE_CORE and message.profile not in self.profiles:",
+        "        if message.profile != PROFILE_CORE and False:",
+    ),
+    Mutation(
+        "the declared profile's rules are in force on both sides (21, E-17)",
+        "gidp/agent.py",
+        "            apply_qualification(self.session, manifest)",
+        "            pass",
+    ),
 )
 
 
