@@ -74,8 +74,9 @@ supersession of an expired claim.
 
 - 60 of 60 pairings passed on the 0.1 scenarios, 8 of 8 on the two
   scenarios of the 0.2 session-model draft, and 20 of 20 under the
-  profile, one scenario spending its budget and one asking about the lead
-  floor.
+  co-investment profile, one scenario spending its budget and one asking
+  about the lead floor. Three exploration verticals (executive
+  succession, recruiting, B2B procurement) add eight scenarios, 32 of 32.
 - The first run found two defects in this reference implementation
   (identifiers repeated across the two sides of a session; no way to
   declare a profile on the wire), both corrected; two scenarios whose
@@ -86,8 +87,10 @@ supersession of an expired claim.
   requirement was left to code, now declared in the manifest; a Handoff
   that could not mark a level as unevidenced, now decided for 0.2; an
   `incompatible` transition the reference leaves to its caller; and a
-  session expiry that 0.1 names without a field. Details:
-  `impl/SPEC-ISSUES.md`, E-13 to E-21.
+  session expiry that 0.1 names without a field. The exploration
+  verticals found two defects, one in each implementation, both
+  corrected, and three questions for the profile format. Details:
+  `impl/SPEC-ISSUES.md`, E-13 to E-26.
 
 What this does not show: that the specification is complete, that the
 budgets of Section 24.3 agree between implementations beyond the one

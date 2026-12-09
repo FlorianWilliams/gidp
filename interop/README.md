@@ -36,13 +36,14 @@ adapter, not at the protocol.
   session-model draft; the TypeScript implementation is written to 0.1, and
   the harness reports them separately.
 - `interop/scenarios/`: sessions declared under a profile (the
-  co-investment profile), in the same grammar plus a top-level `profile`
-  field, the profile id declared in SessionOpen, and `roles`, the side
-  each of A and B takes under it (E-20). The harness derives from
-  the manifest the hypothesis space each budget is computed against
-  (`profiles/FORMAT.md`, E-18) and hands it to the TypeScript peer, whose
-  engine takes it as an argument; the reference reads the manifest
-  itself.
+  co-investment profile and the three exploration verticals), in the same
+  grammar plus a top-level `profile` field, the profile id declared in
+  SessionOpen, and `roles`, the side each of A and B takes under it
+  (E-20). A side's `hierarchies` place its own values in its Standing
+  Interest (Section 14.2). The harness derives from the manifest the
+  hypothesis space each budget is computed against (`profiles/FORMAT.md`,
+  E-18) and hands it to the TypeScript peer, whose engine takes it as an
+  argument; the reference reads the manifest itself.
 
 A request the scenario does not mark `hold` is approved at once by the
 receiving Principal, the corpus convention for `approval_required`.
@@ -53,7 +54,10 @@ receiving Principal, the corpus convention for `approval_required`.
 |---|---|
 | Corpus, 0.1 (15 scenarios × 4) | 60 of 60 |
 | Corpus, 0.2 draft (2 × 4) | 8 of 8 |
-| Co-investment profile (5 × 4) | 20 of 20 |
+| Co-investment profile, the reference vertical (5 × 4) | 20 of 20 |
+| Executive succession, exploration (2 × 4) | 8 of 8 |
+| Recruiting, exploration (3 × 4) | 12 of 12 |
+| B2B procurement, exploration (3 × 4) | 12 of 12 |
 
 Scenario 09 failed with the reference as A until E-16 was corrected: the
 reference sends `authorized_scope: [NEGOTIATE_NONBINDING]` with no

@@ -21,6 +21,7 @@ the other E-items concern the corpus, the profile format and the gaps recorded
 for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
 by reviews of the published releases. E-13 to E-21 were found on 9
 December 2026 by running the two implementations against each other, and
+E-22 to E-26 the same day by three exploration verticals; both groups
 are recorded at the end of this file. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
 as written, and is worth more than a clean file.
@@ -1588,3 +1589,62 @@ SessionOpen and SessionAccept deadlines set it, recorded in
 question on the asker's side only, by moving the TypeScript peer's clock;
 it now discharges the question on the responder's side too, without
 moving either clock, since the reference runs on the wall clock.
+
+## E-22 to E-26 — three exploration verticals (9 December 2026)
+
+Co-investment is the reference vertical, the one 0.2 is verified
+against end to end. Three more are run beside it to find what the format
+and the implementations do not yet handle: executive succession (its
+manifest now names the roles `candidate` and `organisation`), recruiting
+and B2B procurement (new manifests, `profiles/recruiting-0.1.profile.json`
+and `profiles/procurement-0.1.profile.json`). Each has two or three
+scenarios in `interop/scenarios/`, played in the four pairings; a side's
+setup may now carry the hierarchies of its own Standing Interest. The
+manifests, scenarios and corrections were written by a language model.
+Result: 32 of 32 pairings, after the two corrections below. The three
+format questions are recorded in `spec/drafts/profile-format-0.2.md`.
+
+**E-22 — reference. `general_value_means` was not applied.** The format
+types a general value either as approximate knowledge (holding `france`,
+asked about `paris`: `unknown`) or as an accepted set (`compatible`,
+since every French city is accepted). The reference answered `unknown`
+in both cases; the TypeScript engine read the manifest. Seen on the first
+succession scenario, where the candidate accepts `france` and the
+organisation asks about `paris`. Corrected: the responder reads the
+attribute's meaning from the session's manifest. Property test: every
+held and asked value of a five-edge hierarchy, under both meanings,
+against the tree walked without the library; it fails on the previous
+reference for every narrower value under `accepted_set`. Two mutations.
+
+**E-23 — TypeScript engine. Its lattice check predated whole cells.** It
+admitted a band whose two bounds fall on multiples of the width, the 0.1
+reading, and ignored declared edges. The format's cells are
+`[k*w, (k+1)*w - 1]` and a band is a union of whole cells (P-05), so the
+engine declined a whole-cell band the reference answered (succession,
+`company_arr_eur`). Corrected and declared in its README; its demo and
+one test asked off the manifest's edges and now ask on them.
+
+**E-24 — profile format. A one-sided shape cannot carry a budget under a
+point predicate.** For a floor, the hypothesis space is the lower edges
+of the cells; a point test at the lowest edge answers `compatible` for
+one hypothesis only, and at the highest for one only on the other side.
+The validator requires every candidate of a joint predicate to fit the
+budget, so any budget below `log2(n)` fails, and a budget of `log2(n)`
+never binds. The recruiting salary (floor for the candidate, ceiling for
+the employer) and the procurement unit price (the reverse) are therefore
+declared without a budget. Open.
+
+**E-25 — profile format. A requirement of every member of a set.** An
+employer needing python and sql, or a buyer needing two certifications,
+holds a requirement over a whole set; `intersects` asks whether any asked
+value is held, so one claim on the pair is `compatible` for a candidate
+holding python alone. The core expresses the requirement one value per
+claim (scenario `recruiting-skills-every-one`), and the manifest can say
+so only in prose. Open.
+
+**E-26 — profile format. A value that depends on another attribute.** A
+supplier's floor price depends on the volume ordered; the format holds
+one value per attribute, so a schedule of prices by volume cannot be held
+or asked. A manifest can split the attribute into one per tier, each with
+its own predicate. Recorded from the procurement manifest; not exercised
+by a scenario. Open.

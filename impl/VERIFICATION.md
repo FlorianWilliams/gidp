@@ -38,6 +38,7 @@ value is rebuilt and the same claims are replayed through the real Agent.
 | Under a profile's budget, no sequence of questions, across sessions and counterparties, narrows the declared hypothesis space by more than the budget, and a refusal depends only on the questions and answers so far | 24.3, 21 | `test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals` | E-18 |
 | Under a profile, a claim on a shaped value is answered against the set its holder holds or accepts (a point, a floor, a ceiling, or one per side) | 21 | `test_an_overlap_is_answered_against_the_set_the_holder_accepts` | E-20 |
 | Every request the reference sends expires before its session, read as the earlier of the SessionOpen and SessionAccept deadlines | 17.2 | `test_a_request_expires_before_the_session_it_belongs_to` | E-21 |
+| A value narrower than the one held is answered compatible where the manifest types the attribute's general value as an accepted set, unknown otherwise | 14.2, 21 | `test_a_general_value_is_answered_as_the_manifest_types_it` | E-22 |
 | A Handoff level whose evidence the recipient cannot verify is treated as absent, the Handoff stands, and the recipient reports exactly those levels | 16.2, 14.7 | `test_an_unevidenced_level_is_treated_as_absent_and_signalled` | E-16 |
 
 Each row was checked by restoring the defective code and confirming that
