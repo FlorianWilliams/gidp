@@ -57,19 +57,19 @@ function runScenario(scenario:any){
 }
 const json=(x:unknown)=>'```json\n'+JSON.stringify(x,null,2)+'\n```';
 function markdown(name:string,scenario:any,result:ReturnType<typeof runScenario>,digest:string){
- const lines=[`# ${name} — rapport d'exécution aveugle`, '',`Empreinte de code gelé : \`${digest}\`. Aucune comparaison à un résultat attendu n'est effectuée.`,
- '', '## Conventions déclarées avant lecture', '',
- 'D02 : autorités omises complétées par le preset explicite de laboratoire (PROBE/DISCLOSE true, INTRODUCE approval_required ; COMMIT false). D03 : core si le scénario ne nomme aucun profil, exigences locales ajoutées. D06 : compatible privé coarseni par défaut. D09/D21 : horloge simulée, transitions automatiques et vues séparées. Ces conventions ne sont pas attribuées à la norme.',
- '', '## Demande du champ report', '',json(scenario.report??null),'','## Bilan observable','',json({wire_count:result.wire_count,opportunities:result.opportunities.length,handoffs:result.handoffs.length,schema_errors:result.schema_errors,final_views:result.final_views}), '', '## Trace par étape'];
- for(const step of result.steps){lines.push('',`### Étape ${step.step}`,'',json(step.command),'','Résultat local :','',json(step.result),'','Émissions et événements locaux (local signifie non transmis) :','',step.events.length?json(step.events):'Aucun message ni événement supplémentaire.','','Vues après livraison des messages disponibles :','',json(step.views));}
+ const lines=[`# ${name}: blind run report`, '',`Frozen code digest: \`${digest}\`. No comparison with an expected outcome is made.`,
+ '', '## Conventions declared before reading', '',
+ 'D02: omitted authority levels filled by the explicit laboratory preset (PROBE/DISCLOSE true, INTRODUCE approval_required; COMMIT false). D03: core when the scenario names no profile, local requirements added. D06: a private compatible is coarsened by default. D09/D21: simulated clock, automatic transitions and separate views. These conventions are not attributed to the specification.',
+ '', '## The scenario\'s report field', '',json(scenario.report??null),'','## Observable summary','',json({wire_count:result.wire_count,opportunities:result.opportunities.length,handoffs:result.handoffs.length,schema_errors:result.schema_errors,final_views:result.final_views}), '', '## Trace by step'];
+ for(const step of result.steps){lines.push('',`### Step ${step.step}`,'',json(step.command),'','Local result:','',json(step.result),'','Emissions and local events (local means not transmitted):','',step.events.length?json(step.events):'No further message or event.','','Views after delivery of the available messages:','',json(step.views));}
  return lines.join('\n')+'\n';
 }
 const scenarioDirectory=process.argv[2];if(!scenarioDirectory)throw Error('Usage: node --experimental-strip-types src/run-blind.ts SCENARIOS_DIR [RUN_OUTPUT_DIR]');
 const output=resolve(process.argv[3]??join(root,'REPORTS'));mkdirSync(output,{recursive:true});
 const before=sourceDigest();const index:any[]=[];const started=new Date().toISOString();
-// One process, one pass, immutable implementation: all 13 scenarios are run here.
-for(let n=1;n<=13;n++){
- const name=`t${String(n).padStart(2,'0')}`,bytes=readFileSync(join(scenarioDirectory,name+'.json')),scenario=JSON.parse(bytes.toString());
+// One process, one pass, immutable implementation: every blind scenario is run here.
+for(const file of readdirSync(scenarioDirectory).filter(f=>/^t\d+\.json$/.test(f)).sort()){
+ const name=file.slice(0,-5),bytes=readFileSync(join(scenarioDirectory,name+'.json')),scenario=JSON.parse(bytes.toString());
  let result:ReturnType<typeof runScenario>;
  try{result=runScenario(scenario);}catch(error){result={id:scenario.scenario??name,report:scenario.report??null,steps:[{step:0,command:'setup',result:{refused:true,rule:'adapter error',reason:error instanceof Error?error.message:String(error)},events:[],views:{}}],final_views:{},schema_errors:[],wire_count:0,opportunities:[],handoffs:[]};}
  const input_sha256=createHash('sha256').update(bytes).digest('hex');
