@@ -23,6 +23,7 @@ from test_conformance import _interest  # noqa: E402
 
 from gidp.agent import Agent  # noqa: E402
 from gidp.objects import Claim, ConditionalInterest, DisclosurePolicy  # noqa: E402
+from gidp.profile import cell_edges  # noqa: E402
 from gidp.vocab import ClaimOperator, SessionStatus  # noqa: E402
 from tools.validate_profile import validate_manifest  # noqa: E402
 
@@ -134,17 +135,17 @@ SAMPLE_VALUES = {
     "gidp.profile.co-investment": {
         "sector": ["ai_infrastructure", "enterprise_software"],
         "geography": ["europe"],
-        "ticket_eur": {"min": 100000, "max": 500000},
-        "lead_commitment_eur": {"min": 1000000, "max": 50000000},
+        "ticket_eur": {"min": 100000, "max": 499999},
+        "lead_commitment_eur": 1000000,
         "stage": ["seed", "series_a"],
     },
     "gidp.profile.executive-succession": {
         "role": ["ceo"],
         "sector": ["b2b_software"],
-        "company_arr_eur": {"min": 10000000, "max": 80000000},
+        "company_arr_eur": {"min": 10000000, "max": 79999999},
         "location": ["paris", "london"],
         "timing": ["within_6_months", "exploratory"],
-        "equity_pct": {"min": 2, "max": 8},
+        "equity_pct": {"min": 2, "max": 7},
     },
 }
 
@@ -152,14 +153,13 @@ PROBE_CLAIMS = {
     "gidp.profile.co-investment": [
         ("sector", "intersects", ["ai_infrastructure"]),
         ("geography", "intersects", ["france", "europe"]),
-        ("ticket_eur", "overlaps", {"min": 200000, "max": 400000}),
-        ("lead_commitment_eur", "overlaps", {"min": 1000000, "max": 5000000}),
+        ("lead_commitment_eur", "overlaps", {"min": 1000000, "max": 4999999}),
         ("stage", "intersects", ["seed"]),
     ],
     "gidp.profile.executive-succession": [
         ("role", "intersects", ["ceo"]),
         ("sector", "intersects", ["b2b_software", "fintech"]),
-        ("company_arr_eur", "overlaps", {"min": 20000000, "max": 60000000}),
+        ("company_arr_eur", "overlaps", {"min": 20000000, "max": 59999999}),
         ("location", "intersects", ["paris"]),
     ],
 }
@@ -199,7 +199,7 @@ def _agent_from_manifest(name: str, manifest: dict) -> Agent:
 
 
 PREDICATE_CANDIDATES = {
-    "gidp.profile.co-investment": 300000,
+    "gidp.profile.co-investment": 250000,
     "gidp.profile.executive-succession": 5,
 }
 
@@ -247,7 +247,14 @@ def test_a_manifest_drives_a_session_through_the_same_core(path):
     a, b = _manifest_session(manifest)
 
     claims = PROBE_CLAIMS[profile_id]
-    assert {key for key, _, _ in claims} == set(required)
+    # A dimension a joint predicate tests is examined by the predicate: under
+    # a budget, an overlap probe on it first would spend what the predicate
+    # needs, and proves nothing the predicate does not (E-18).
+    tested = {
+        entry["wire"]["key"]
+        for entry in manifest["qualification"]["joint_predicates"]
+    }
+    assert {key for key, _, _ in claims} | (tested & set(required)) == set(required)
 
     for key, operator, value in claims:
         assert operator in manifest["attributes"][key]["operators"], (
@@ -295,9 +302,11 @@ def test_a_candidate_one_side_refuses_does_not_satisfy_the_predicate(path):
     for key, operator, value in PROBE_CLAIMS[profile_id]:
         _exchange(a, b, Claim(key=key, operator=OPERATORS[operator], value=value))
     wire = manifest["qualification"]["joint_predicates"][0]["wire"]
-    outside = SAMPLE_VALUES[profile_id][wire["key"]]["max"] + manifest["budget"][
-        "granularity"
-    ][wire["key"]]["min_bucket_width"]
+    outside = min(
+        edge
+        for edge in cell_edges(manifest, wire["key"])
+        if edge > SAMPLE_VALUES[profile_id][wire["key"]]["max"]
+    )
     response = _exchange(b, a, Claim(key=wire["key"],
                                      operator=ClaimOperator(wire["operator"]),
                                      value=outside))
@@ -320,22 +329,57 @@ def test_a_wire_form_must_use_the_predicate_attribute_and_its_operator():
     _expect_finding(broken, "is not an operator of")
 
 
+def _es() -> dict:
+    return copy.deepcopy(_load("executive-succession-0.1.profile.json"))
+
+
 def test_a_bit_budget_needs_a_finite_domain():
-    broken = _co()
+    broken = _es()
     broken["budget"].pop("domain")
     _expect_finding(broken, "no posterior can be computed")
 
 
 def test_a_domain_must_fall_on_the_lattice():
-    broken = _co()
-    broken["budget"]["domain"]["ticket_eur"]["min"] = 10000
+    broken = _es()
+    broken["budget"]["domain"]["company_arr_eur"]["min"] = 10000
     _expect_finding(broken, "must fall on the lattice")
 
 
 def test_a_budget_larger_than_its_domain_never_binds():
     broken = _co()
-    broken["budget"]["bits_per_attribute"]["ticket_eur"] = 12
+    broken["budget"]["bits_per_attribute"]["ticket_eur"] = 6
     _expect_finding(broken, "would never bind")
+
+
+def test_a_range_hides_more_than_its_cells():
+    """A range is a pair of cells, n(n+1)/2 hypotheses for n cells: nine
+    ticket cells hold log2(45) = 5.49 bits, not log2(9) = 3.17 (E-18)."""
+    fine = _co()
+    fine["budget"]["bits_per_attribute"]["ticket_eur"] = 5
+    assert validate_manifest(fine) == []
+
+
+def test_edges_must_increase():
+    broken = _co()
+    broken["budget"]["granularity"]["ticket_eur"]["edges"] = [10000, 5000, 20000]
+    _expect_finding(broken, "strictly increasing")
+
+
+def test_edges_replace_the_width_and_the_domain():
+    broken = _co()
+    broken["budget"]["granularity"]["ticket_eur"]["min_bucket_width"] = 100000
+    _expect_finding(broken, "give one form")
+
+
+def test_a_joint_predicate_must_fit_the_budget_from_a_fresh_ledger():
+    """E-18: a hundred equal ticket cells under three bits. A ticket range
+    at the bottom of the domain asks an amount there, where a `compatible`
+    costs more than the budget, so the question qualification requires is
+    declined."""
+    broken = _co()
+    broken["budget"]["granularity"]["ticket_eur"] = {"min_bucket_width": 100000}
+    broken["budget"]["domain"] = {"ticket_eur": {"min": 0, "max": 10000000}}
+    _expect_finding(broken, "12 of its 100 candidate edges cost more than 3")
 
 
 # -- the profile on the wire (E-17) -------------------------------------------

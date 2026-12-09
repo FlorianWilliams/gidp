@@ -234,35 +234,87 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     if budget.get("prior", "uniform") != "uniform":
         e("budget.prior: only 'uniform' is defined by this format version")
     # E-12: a bit budget is a bound on a posterior, and a posterior needs a
-    # finite public hypothesis space. The lattice gives it: cells of
-    # min_bucket_width, edges on its multiples (origin 0), between the
-    # domain's bounds.
+    # finite public hypothesis space. The lattice gives it: declared edges,
+    # or cells of min_bucket_width (origin 0) between the domain's bounds.
+    # E-18: the space follows the declaration (bands for a range, cells
+    # otherwise), and a joint predicate must fit the
+    # budget from a fresh ledger.
+    tested = {
+        entry["wire"]["key"]
+        for entry in manifest.get("qualification", {}).get("joint_predicates", [])
+        if isinstance(entry.get("wire"), dict) and "key" in entry["wire"]
+    }
     for key, bits in budget.get("bits_per_attribute", {}).items():
-        width = budget.get("granularity", {}).get(key, {}).get("min_bucket_width")
+        granularity = budget.get("granularity", {}).get(key, {})
+        width = granularity.get("min_bucket_width")
+        edges = granularity.get("edges")
         domain = budget.get("domain", {}).get(key)
-        if not width:
-            e(f"budget.bits_per_attribute.{key}: needs a granularity, the "
-              "lattice the hypothesis space is cut on")
-            continue
-        if not isinstance(domain, dict) or "min" not in domain or "max" not in domain:
-            e(f"budget.bits_per_attribute.{key}: needs a domain {{min, max}} -- "
-              "without a finite hypothesis space no posterior can be computed")
-            continue
-        low, high = domain["min"], domain["max"]
-        if not low < high:
-            e(f"budget.domain.{key}: min must be below max")
-            continue
-        if low % width or high % width:
-            e(f"budget.domain.{key}: bounds must fall on the lattice "
-              f"(multiples of {width})")
-            continue
-        cells = (high - low) // width
-        if bits > math.log2(cells):
+        if edges is not None:
+            if width is not None or domain is not None:
+                e(f"budget.granularity.{key}: edges replace min_bucket_width "
+                  "and the domain entry; give one form")
+                continue
+            if (
+                not isinstance(edges, list)
+                or len(edges) < 2
+                or not all(isinstance(x, int) for x in edges)
+                or any(b <= a for a, b in zip(edges, edges[1:], strict=False))
+            ):
+                e(f"budget.granularity.{key}.edges: a strictly increasing "
+                  "list of at least two integers")
+                continue
+            cells = len(edges) - 1
+        else:
+            if not width:
+                e(f"budget.bits_per_attribute.{key}: needs a granularity, the "
+                  "lattice the hypothesis space is cut on")
+                continue
+            if not isinstance(domain, dict) or "min" not in domain or "max" not in domain:
+                e(f"budget.bits_per_attribute.{key}: needs a domain {{min, max}} -- "
+                  "without a finite hypothesis space no posterior can be computed")
+                continue
+            low, high = domain["min"], domain["max"]
+            if not low < high:
+                e(f"budget.domain.{key}: min must be below max")
+                continue
+            if low % width or high % width:
+                e(f"budget.domain.{key}: bounds must fall on the lattice "
+                  f"(multiples of {width})")
+                continue
+            cells = (high - low) // width
+        spec = attributes.get(key, {})
+        band = spec.get("type") == "range"
+        hypotheses = cells * (cells + 1) // 2 if band else cells
+        if bits > math.log2(hypotheses):
             e(f"budget.bits_per_attribute.{key}: {bits} bits exceeds the "
-              f"{math.log2(cells):.2f} bits the domain holds; the budget "
-              "would never bind")
+              f"{math.log2(hypotheses):.2f} bits the hypothesis space holds; "
+              "the budget would never bind")
+            continue
+        if key in tested:
+            # Each side picks the candidate its own range suggests, so every
+            # edge must be askable, not only the cheapest.
+            costly = [
+                k for k in range(cells)
+                if _point_cost(k, cells, band) > bits + 1e-9
+            ]
+            if costly:
+                e(f"budget.bits_per_attribute.{key}: a joint predicate tests "
+                  f"{key}, and {len(costly)} of its {cells} candidate edges "
+                  f"cost more than {bits} bits from a fresh ledger; asked "
+                  "there, the question qualification requires is declined "
+                  "(E-18)")
 
     return errors
+
+
+def _point_cost(k: int, cells: int, band: bool) -> float:
+    """Worst-case bits of a point asked on the edge that opens cell k: the
+    bands from i <= k to j >= k contain it, (k + 1) * (cells - k) of them;
+    for a point value, one cell does."""
+    hypotheses = cells * (cells + 1) // 2 if band else cells
+    inside = (k + 1) * (cells - k) if band else 1
+    parts = [n for n in (inside, hypotheses - inside) if n]
+    return max(math.log2(hypotheses / n) for n in parts)
 
 
 def main(argv: list[str]) -> int:

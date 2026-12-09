@@ -24,8 +24,12 @@ before it was fixed, and each has a regression test. The entries are in
 | P-07 | lattice | Integer cells leave gaps for decimals, which locate a value to one unit | text and implementation |
 | P-08 | both | The measurement harness modelled the lattice instead of calling it | measurement |
 | P-09 | lattice | `log2(range / width)` bounds resolution and was read as information | text |
+| E-18 | budget | Enforced by one implementation only; under the co-investment manifest, three bits over a hundred equal cells refuse the joint predicate the profile requires | profile format and implementation |
 
 None required a change to the wire.
+
+E-18 is the only one found by running two implementations against each
+other; it is treated in its own section below.
 
 ## The principle both controls rest on
 
@@ -142,6 +146,62 @@ the guarantee and not in a separate section.
 Standing Interest, surviving new sessions, restarts and replicas, with
 concurrent requests reserved against the same balance.
 
+## The hypothesis space a profile declares (E-18)
+
+**What went wrong.** The co-investment manifest cut `ticket_eur` into a
+hundred cells of 100 000 EUR between 0 and 10 000 000 and gave it three
+bits. Its joint predicate asks whether one amount lies inside the
+counterparty's private range. A ticket range of a few hundred thousand
+euros sits at the bottom of that domain, where few hypotheses contain the
+amount asked: counted over the ranges the cells allow (below), a
+`compatible` there removes about 3.7 bits in the worst case, so a budget applied as the format defines it refuses the question
+the profile makes necessary for qualification, and a declined result
+blocks qualification (Section 15.2). The TypeScript implementation did not
+meet this because the scenarios gave it a hypothesis model of their own;
+the reference did not meet it because it did not read the budget. Neither
+implementation was wrong about the format. The format let a manifest
+declare a budget that its own qualification path cannot fit.
+
+**Cells with declared edges.** The cause lies in the shape of the space
+more than in the width of the cells. Amounts spread over orders of magnitude, and equal
+cells put almost all of them in the first few. 0.2 should let a profile
+declare the edges of the cells, `granularity.<attr>.edges`, a strictly
+increasing list of integers in the attribute's unit: cell `k` is
+`[edges[k], edges[k+1] - 1]` and the domain runs from the first edge to one
+below the last. `min_bucket_width` stays as the shorthand for equal cells.
+The lattice rule is unchanged in form: a band's bounds fall on edges, and
+for a `range` attribute a point may be asked on an edge (above). The prior
+stays uniform over the hypothesis space, so a profile chooses its
+resolution where its values are dense by placing the edges there.
+
+**The hypothesis space follows the attribute's type.** For a scalar
+attribute the hypotheses are the cells. For a `range` attribute they are
+the ranges whose bounds fall on the cells, every pair of cells `i <= j`,
+the range spanning `i` to `j`: there are `n(n+1)/2` of them for `n` cells.
+The 0.1 format counted cells in both cases, which understates what a
+`range` attribute can hide and what an answer about it reveals.
+
+**A manifest must fit its own qualification path.** The validator should
+reject a manifest under which a joint predicate cannot always be answered
+from a fresh ledger: for each budgeted attribute a joint predicate tests,
+every admissible candidate must have a worst case within the budget, since
+each side asks the amount its own range suggests. Under the co-investment
+manifest as it stood, 12 of the 100 candidate edges failed that test:
+the six lowest, where small tickets ask, and the six highest. That is
+the check that would have caught E-18 when the manifest was written. It
+does not suffice: a counterparty that spends the budget on other
+questions first can still exhaust it, and the profile's description
+should say which questions its qualification path needs.
+
+**Who sets the number.** A manifest types meanings and leaves policy to the
+Principal (profile format). The hypothesis space is a meaning: both sides
+must compute the same posterior, so it belongs in the manifest. The number
+of bits is the most the profile lets any Principal concede on that
+attribute; a Principal may declare a lower budget in its own Disclosure
+Policy, and a responder applies the lower of the two. The refusal still
+depends only on the questions and the answers given, since the Principal's
+budget is fixed before the session.
+
 ## Composing the two
 
 The lattice is stateless and cannot be drained; the budget is stateful and
@@ -178,7 +238,11 @@ so where they cite them.
    guarantee stated as the budget.
 4. Profile format: a `unit` required for every lattice attribute; total
    domains; enumerated domains for list- and label-valued attributes;
-   points admissible on lattice edges for `range` attributes only.
+   points admissible on lattice edges for `range` attributes only;
+   declared cell edges; a hypothesis space typed by the attribute (cells
+   for scalars, pairs of cells for ranges); a validator check that each
+   joint predicate fits the budget from a fresh ledger; the manifest's
+   bits as a ceiling that a Principal may lower.
 5. Conformance: the cell property test and the zero-bit budget test become
    conformance scenarios, runnable against any implementation.
 
@@ -190,8 +254,10 @@ so where they cite them.
   does not, is open.
 - Non-uniform priors. A profile may know that values cluster. A budget
   computed under a uniform prior then understates what an answer reveals
-  about the dense region. Whether the format should allow declared priors,
-  and how two implementations would agree on one, is open.
+  about the dense region. Declared edges (E-18) let a profile put its
+  resolution where its values are dense while keeping a uniform prior,
+  which two implementations compute alike. Whether the format should also
+  allow declared weights is open.
 - Coarsening. Section 15.4's coarsening is not simulatable (Section 24.3).
   Whether 0.2 should forbid it on budgeted attributes, where the budget
   already governs what is conceded, is open.

@@ -155,17 +155,22 @@
         "min_bucket_width": 5000000
       },
       "equity_pct": {
-        "min_bucket_width": 1
+        "edges": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          8,
+          12,
+          25
+        ]
       }
     },
     "domain": {
       "company_arr_eur": {
         "min": 0,
         "max": 200000000
-      },
-      "equity_pct": {
-        "min": 0,
-        "max": 25
       }
     },
     "prior": "uniform",

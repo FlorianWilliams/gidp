@@ -129,20 +129,41 @@ budgeted attribute:
   predicate's candidate is a point and is therefore not a band; whether a
   point on the lattice is admissible against a range-valued attribute,
   where it tests one edge only, is open for 0.2.
-- `domain.<attr>`: `{min, max}`, on the lattice; the finite public
-  hypothesis space is the cells between them. A Principal whose value lies
+- `granularity.<attr>.edges`: instead of a width, the edges of the cells,
+  a strictly increasing list of integers in the attribute's unit: cell `k`
+  is `[edges[k], edges[k+1] - 1]`, and the domain runs from the first edge
+  to one below the last, so no `domain` entry is given. Amounts that
+  spread over orders of magnitude need cells that widen with them: equal
+  cells put most values in the first few, where one answer reveals most of
+  what the budget protects (E-18). Bands and points follow the same rules
+  as above, with edges in place of multiples of the width.
+- `domain.<attr>`: `{min, max}`, on the lattice, for a width only; the
+  cells between them are the cells of the hypothesis space. A Principal whose value lies
   outside the domain is outside what the budget protects. A refusal given
   only in that case would tell the querent so; `spec/drafts/
   disclosure-controls-0.2.md` proposes total domains for 0.2, and until
   then such a value is a configuration error to fix before deployment.
-- `prior`: `uniform` over the cells, the only prior this format version
-  defines.
+- The hypothesis space follows the declared type, never the value held.
+  For a `range` it is every band from cell `i` to cell `j >= i`, `n(n+1)/2`
+  hypotheses for `n` cells; for any other type it is the cells. A private value outside that space is a configuration
+  error, raised and never answered.
+- `prior`: `uniform` over the hypothesis space, the only prior this format
+  version defines.
 - `bits_per_attribute.<attr>`: the worst-case budget, cumulative over the
   Standing Interest: before answering, the responder computes the
   posterior under every answer it might give and declines if the worst
-  case would leave fewer than `cells / 2^bits` candidates. It must not
-  exceed the information the domain holds, `log2(cells)`, or it would
-  never bind.
+  case would leave fewer than `hypotheses / 2^bits` candidates. It must
+  not exceed the information the space holds, `log2(hypotheses)`, or it
+  would never bind. It is the most any Principal concedes under the
+  profile; a Principal may set a lower budget in its own policy.
+- A joint predicate must fit the budget: for an attribute a joint
+  predicate tests, every candidate on an edge must have a worst case
+  within `bits_per_attribute` from a fresh ledger. Each side picks the
+  candidate its own range suggests; asked where it costs more, the
+  question the profile requires for qualification is declined, and a
+  declined result blocks qualification (E-18). The check does not
+  suffice: a counterparty that spends the budget on other questions first
+  can still exhaust it.
 
 The scope is always `per_standing_interest`; the manifest cannot change
 that. What the budget does not bound (correlations between attributes,

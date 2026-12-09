@@ -243,8 +243,28 @@
               "min_bucket_width": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "description": "The edges of the cells, strictly increasing: cell k is [edges[k], edges[k+1] - 1]. Replaces min_bucket_width and the domain entry (E-18)."
               }
-            }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "min_bucket_width"
+                ]
+              },
+              {
+                "required": [
+                  "edges"
+                ]
+              }
+            ]
           }
         },
         "bits_per_attribute": {
