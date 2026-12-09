@@ -306,6 +306,11 @@ class ProfileBudget:
         self._check_domain(interest, claim.key)
         prior = log2(len(space))
         limit = self.bits.get(claim.key, 0.0) + 1e-9
+        # The manifest's figure is a ceiling; the Principal may set a lower
+        # one in its own policy, fixed before any session.
+        own = interest.disclosure_policy.budget_bits.get(claim.key)
+        if own is not None:
+            limit = min(limit, own + 1e-9)
         return all(
             prior - log2(len(part)) <= limit
             for part in self._partition(claim, interest).values()

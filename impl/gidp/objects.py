@@ -106,6 +106,10 @@ class DisclosurePolicy(Strict):
     attributes: dict[str, DisclosureClass] = Field(default_factory=dict)
     #: Section 9.1: this is the only permitted default.
     default: Literal["evaluation_only"] = "evaluation_only"
+    #: The Principal's own information budget per attribute, in bits. Under
+    #: a profile that budgets the attribute, the lower of this and the
+    #: manifest's figure applies (disclosure-controls draft).
+    budget_bits: dict[str, float] = Field(default_factory=dict)
 
     def class_for(self, attribute: str) -> DisclosureClass:
         return self.attributes.get(attribute, EVALUATION_ONLY)

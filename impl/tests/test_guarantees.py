@@ -360,7 +360,7 @@ def _budget_claims(manifest: dict[str, Any]) -> list[Claim]:
     return points + bands
 
 
-def _ask_across_sessions(manifest, value, claims) -> list[ClaimResult]:
+def _ask_across_sessions(manifest, value, claims, ceiling=None) -> list[ClaimResult]:
     """One responder holding `value`, asked `claims` one per session, by a
     new counterparty each time: the budget is per Standing Interest, so a
     new session or a new questioner does not reset it."""
@@ -371,6 +371,8 @@ def _ask_across_sessions(manifest, value, claims) -> list[ClaimResult]:
     sample["ticket_eur"] = {"min": value[0], "max": value[1]}
     responder = _agent_from_manifest("R", manifest)
     responder.standing_interest.interest.conditions.update(sample)
+    if ceiling is not None:
+        responder.standing_interest.disclosure_policy.budget_bits["ticket_eur"] = ceiling
     answers = []
     for n, claim in enumerate(claims):
         asker = _agent_from_manifest(f"Q{n}", manifest)
@@ -385,18 +387,25 @@ def _ask_across_sessions(manifest, value, claims) -> list[ClaimResult]:
     return answers
 
 
-@pytest.mark.parametrize("length", [1, 2, 3])
-def test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals(length):
+@pytest.mark.parametrize(
+    "length, ceiling", [(1, None), (2, None), (3, None), (1, 1), (2, 1)]
+)
+def test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals(
+    length, ceiling
+):
+    """With a Principal's own lower budget (`ceiling`), the lower one binds."""
     import itertools
 
     manifest = _budget_manifest()
     space = _oracle_space(manifest, "ticket_eur")
     bits = manifest["budget"]["bits_per_attribute"]["ticket_eur"]
+    if ceiling is not None:
+        bits = min(bits, ceiling)
     claims = _budget_claims(manifest)
     decisions: dict[tuple, set[bool]] = {}
     for sequence in itertools.product(claims, repeat=length):
         for value in space:
-            answers = _ask_across_sessions(manifest, value, sequence)
+            answers = _ask_across_sessions(manifest, value, sequence, ceiling)
             consistent = [
                 band
                 for band in space

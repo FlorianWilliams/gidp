@@ -368,6 +368,12 @@ MUTATIONS = (
         "        key = (profile, self.session.session_id if self.session else '')",
     ),
     Mutation(
+        "a Principal's own lower budget binds (24.3)",
+        "gidp/auditing.py",
+        "            limit = min(limit, own + 1e-9)",
+        "            pass",
+    ),
+    Mutation(
         "a floor is answered as the set its holder accepts (21, E-20)",
         "gidp/profile.py",
         '        return {"min": value}',
