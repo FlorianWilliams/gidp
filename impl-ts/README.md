@@ -46,17 +46,26 @@ implementations against each other found in December 2026.
   format requires; `tests/demo.ts` gives each side its role. The other
   profile-specific code of the engine (the `ticket_meets` check, the
   `compatible_with` reading of a ticket amount, the geography hierarchy)
-  is unchanged.
+  is unchanged;
+- E-16, in `src/agent.ts` and `src/types.ts`: a received Handoff whose
+  `authorized_scope` could not be verified closed the session
+  `unsupported` (D13). Following the 0.2 draft, a carried level now counts
+  only if the reference given for it in the Handoff's `evidence` verifies
+  (`verifyEvidence`); any other level is treated as absent, the Handoff
+  stands, and the recipient closes the handed-off session `completed`
+  with the ignored levels in `ignored_scope`. The emitter puts the
+  reference of each level it carries in `evidence`. The option
+  `acceptUnevidenced` is removed. One test added to `tests/unit.ts`.
 
 Apart from those, nothing in `src/` other than the blind runner, and
-nothing in `tests/`, was changed.
+nothing in `tests/` other than the E-16 test, was changed.
 
 ## Run
 
 Node.js 22.16 or later; no runtime dependency and no network.
 
 ```sh
-npm test                 # 26 tests written from the text, 15 written after the audit
+npm test                 # 26 tests written from the text, 1 for E-16, 15 written after the audit
 npm run corpus           # the conformance corpus, with its expectations
 npm run demo             # one co-investment session to a Handoff
 npm run validate-profile # the co-investment manifest against its schema
@@ -124,9 +133,10 @@ These are the engine's own choices; none is a default of GIDP.
   bound holds only for that model, per attribute, and for a ledger shared
   by every copy of the interest. It does not bound correlations between
   attributes, timing channels, outside data or a compromised Agent.
-- A Handoff whose `authorized_scope` cannot be verified is refused, and the
-  session closed `unsupported` (D13). The reference sends such a scope;
-  see E-16.
+- A Handoff level whose evidence cannot be verified is treated as absent
+  and reported in `ignored_scope`; the engine was given no verifier, so it
+  treats every level as absent. Before E-16 it closed such a session
+  `unsupported` (D13).
 - `retention` `session_only` and `until_handoff` are refused locally: this
   binding cannot erase every copy and derivation (R08).
 - No production deployment, cryptographic guarantee or conformance

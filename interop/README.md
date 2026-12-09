@@ -51,14 +51,15 @@ receiving Principal, the corpus convention for `approval_required`.
 
 | Scenarios | Pairings passed |
 |---|---|
-| Corpus, 0.1 (15 scenarios × 4) | 59 of 60 |
+| Corpus, 0.1 (15 scenarios × 4) | 60 of 60 |
 | Corpus, 0.2 draft (2 × 4) | 5 of 8 |
 | Co-investment profile (5 × 4) | 20 of 20 |
 
-The one 0.1 failure is scenario 09 with the reference as A: the reference
-sends `authorized_scope: [NEGOTIATE_NONBINDING]` in its Handoff with no
-evidence, and the TypeScript recipient closes the session `unsupported`
-(`impl/SPEC-ISSUES.md`, E-16). The 0.2 failures are scenario 14 wherever the
+Scenario 09 failed with the reference as A until E-16 was corrected: the
+reference sends `authorized_scope: [NEGOTIATE_NONBINDING]` with no
+evidence, and the TypeScript recipient closed the session `unsupported`.
+Both recipients now treat the level as absent and report it in
+`ignored_scope`, which the harness checks. The 0.2 failures are scenario 14 wherever the
 TypeScript engine plays a side. Findings of this run: E-13 to E-20. The
 fourth profile scenario spends the budget on `ticket_eur`; both
 implementations decline the same question (E-18). The fifth asks each

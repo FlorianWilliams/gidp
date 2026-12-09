@@ -1413,11 +1413,11 @@ four pairings, carrying only JSON wire objects and validating each against
 `impl/schema/`. The corpus is the arbiter. The interpreter, the harness
 and the adapter around the reference (`interop/peers.py`) were written by
 a language model, as were the corrections below; the TypeScript engine is
-unchanged. First run, on the
+unchanged except where E-16 and E-20 say. First run, on the
 seventeen corpus scenarios: 61 of 68 pairings passed. After E-13 to E-15
 and E-17, and with the adapter duties listed in `interop/peers.py`: 59 of
-60 on the 0.1 scenarios, 5 of 8 on the two scenarios of the 0.2 draft,
-and 12 of 12 on three co-investment scenarios played under the profile;
+60 on the 0.1 scenarios (60 of 60 after E-16), 5 of 8 on the two
+scenarios of the 0.2 draft, and 12 of 12 on three co-investment scenarios played under the profile;
 after E-18 and E-20, 20 of 20 on five. Classified as in E-01 to E-12.
 
 **E-13 — reference. Both sides could send the same `request_id`.**
@@ -1462,6 +1462,22 @@ verify (its D13). Scenario 09 passes in each implementation alone and
 fails between them, with the reference as A. Not resolved in either
 implementation: 0.2 has to say how a level travels unevidenced, and
 whether a recipient that treats it as absent proceeds or refuses.
+
+Decided for 0.2 and corrected on this branch, with the text in
+`spec/drafts/session-model-0.2.md`: a Handoff carries, in an optional
+`evidence`, an opaque delegation reference per level, and a carried level
+with no entry is unevidenced. A recipient treats every level it cannot
+verify as absent, keeps the Handoff, and reports the levels in
+`ignored_scope` on the SessionClose (`completed`) that ends the handed-off
+session. Reference: `Agent.receive_handoff`, an optional
+`evidence_verifier`, and the emitter's `evidence_ref` carried for each
+level. TypeScript engine: the same, in place of its D13 refusal, declared
+in its README. Property test: the four states of each of the five levels
+(not carried, unevidenced, evidence rejected, evidence verified), 1,024
+assignments, against the scope in force and the levels reported read off
+the assignment; it fails on the previous reference, which had no recipient
+side. Three mutations. Scenario 09 passes in the four pairings, and the
+harness checks the report.
 
 **E-17 — reference. A profile could not be declared on the wire.** The
 reference wrote `profile: core` in every SessionOpen and SessionAccept and
@@ -1509,8 +1525,10 @@ the model the manifest declares, and a fourth profile scenario spends the
 budget: both implementations decline the same question (16 of 16
 pairings). The ledger is held in memory; persisting and sharing it across
 restarts and replicas (Section 24.3) is left to a deployment. A
-Principal's own lower budget, which the draft proposes, is not
-implemented.
+Principal's own lower budget, which the draft proposes, is applied:
+`DisclosurePolicy.budget_bits` lowers the manifest's bits for its
+attribute, and the property test runs with a ceiling of one bit as well
+(it fails on the previous reference at 2.32 bits); one mutation.
 
 **E-19 — reference. Nothing took the `incompatible` transition.**
 Section 17.2 closes the session when `session_status` reaches

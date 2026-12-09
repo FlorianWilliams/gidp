@@ -1,14 +1,14 @@
-# The session model in three axes (0.2 draft, revision 5)
+# The session model in three axes (0.2 draft, revision 6)
 
 Status: draft for GIDP 0.2. The 0.1 state machine (specification, Section
 17.2) remains normative until 0.2 is published. The reference
 implementation runs on this model with the 0.1 states kept as derived
 views; reproducing 0.1's observable behaviour (every transition, refusal
 and emission) is the model's objective, and the conformance corpus is
-its current verification. Three rules in this revision depart from 0.1
+its current verification. Four rules in this revision depart from 0.1
 equivalence with new 0.2 semantics, and are marked as such where they
 appear: the deadline semantics, the supersession of an expired claim,
-and the Handoff quiescence barrier.
+the Handoff quiescence barrier, and the authority a Handoff carries.
 
 ## The model
 
@@ -206,6 +206,38 @@ needs coordination this document does not provide (an
 admission-closing exchange confirming both sides ready), and no local
 inspection of registers can substitute for it.
 
+## Authority carried by a Handoff (E-16, 0.2 semantics)
+
+Section 16.2 requires an Agent that cannot produce a delegation artefact
+to represent the level as unevidenced, and leaves the counterparty free to
+treat an unevidenced assertion as absent. The 0.1 Handoff has no place for
+either: `authorized_scope` lists levels and nothing says which of them are
+evidenced. Two implementations read that silence differently, one sending
+a level without evidence and the other closing the session on it.
+
+0.2 adds an optional `evidence` to the Handoff: for each carried level, an
+opaque, binding-specific reference to the delegation artefact (Section
+20). A level of `authorized_scope` with no entry in `evidence` is
+unevidenced; `evidence` MUST NOT name a level that `authorized_scope` does
+not carry. A 0.1 Handoff is therefore a 0.2 Handoff whose every level is
+unevidenced, and nothing about it needs translating.
+
+A recipient MUST treat as absent every carried level whose reference is
+missing or does not verify, and MUST NOT close the session for that reason
+alone: the Handoff takes effect with the levels that verified, which may
+be none. It MUST NOT map a level treated as absent onto the target's
+authority object (Section 14.7). The recipient SHOULD tell the emitter
+which levels it treated as absent: it closes the handed-off session with
+`reason: completed` (the `HANDED_OFF → CLOSED` transition of the 0.1
+table) and lists them in a new optional field of SessionClose,
+`ignored_scope`, which is sent with that reason only. The emitter learns
+which authority the target will not see, which is the visibility of
+absent evidence that Section 16.2 asks for, and learns nothing about the
+recipient's own values.
+
+The recipient's 0.1 state rule is unchanged: a Handoff that arrives in an
+earlier state is still refused with `reason: unsupported`, as above.
+
 ## The bounded wait the concurrency rule keeps
 
 One blocking case remains within a single direction and is kept
@@ -239,7 +271,7 @@ state(d) = CLOSED | HANDED_OFF | REQUESTED        (phase, verbatim)
 ```
 
 The projection is deterministic and many-to-one; the property claimed is
-preservation of 0.1's observable behaviour outside the three
+preservation of 0.1's observable behaviour outside the four
 explicitly marked 0.2 semantic changes, with the corpus as the
 current check. It needs exactly one datum beyond the current axes, the
 per-grant phase-at-grant metadatum, because the current phase plus the
@@ -267,3 +299,9 @@ measurement harness use to ask several questions in a row; they would
 have to open one session per question, or probe only where no
 `incompatible` can be produced. Which of the two the 0.2 suite does is
 decided with this draft.
+
+Since E-16, the reference and the TypeScript engine apply the Handoff
+rule above: `Agent.receive_handoff` puts in force the levels whose
+reference its `evidence_verifier` accepts, treats the others as absent and
+reports them in `ignored_scope`; neither implementation ships a verifier,
+so both treat every level as absent.

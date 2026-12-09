@@ -37,6 +37,7 @@ value is rebuilt and the same claims are replayed through the real Agent.
 | A `request_id` is unique within the session, whichever side sends | 14 | `test_request_ids_are_unique_within_the_session` | E-13 |
 | Under a profile's budget, no sequence of questions, across sessions and counterparties, narrows the declared hypothesis space by more than the budget, and a refusal depends only on the questions and answers so far | 24.3, 21 | `test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals` | E-18 |
 | Under a profile, a claim on a shaped value is answered against the set its holder holds or accepts (a point, a floor, a ceiling, or one per side) | 21 | `test_an_overlap_is_answered_against_the_set_the_holder_accepts` | E-20 |
+| A Handoff level whose evidence the recipient cannot verify is treated as absent, the Handoff stands, and the recipient reports exactly those levels | 16.2, 14.7 | `test_an_unevidenced_level_is_treated_as_absent_and_signalled` | E-16 |
 
 Each row was checked by restoring the defective code and confirming that
 the test fails.
