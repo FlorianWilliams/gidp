@@ -1,39 +1,13 @@
 {
   "scenario": "co-investment-candidate-refused",
   "profile": "gidp.profile.co-investment",
-  "notes": "Each private ticket range overlaps a band both could ask about, yet the candidate amount lies outside the follower's range: the follower answers incompatible and the session cannot qualify (profiles/co-investment-0.1.profile.json, ticket_meets). Same public hypothesis model as co-investment-nominal.",
+  "notes": "Each private ticket range overlaps a band both could ask about, yet the candidate amount lies outside the follower's range: the follower answers incompatible and the session cannot qualify (profiles/co-investment-0.1.profile.json, ticket_meets).",
   "spec": [
     "14.6",
     "15.2",
     "17.2",
     "21"
   ],
-  "hypothesis_model": {
-    "ticket_eur": [
-      {
-        "min": 10000,
-        "max": 100000
-      },
-      {
-        "min": 100000,
-        "max": 500000
-      },
-      {
-        "min": 200000,
-        "max": 800000
-      },
-      {
-        "min": 1000000,
-        "max": 2000000
-      }
-    ],
-    "lead_commitment_eur": [
-      250000,
-      500000,
-      1000000,
-      2000000
-    ]
-  },
   "setup": {
     "A": {
       "conditions": {
@@ -48,7 +22,7 @@
         ],
         "ticket_eur": {
           "min": 100000,
-          "max": 500000
+          "max": 499999
         },
         "lead_commitment_eur": 1000000
       },
@@ -76,8 +50,8 @@
           "seed"
         ],
         "ticket_eur": {
-          "min": 200000,
-          "max": 800000
+          "min": 250000,
+          "max": 999999
         },
         "lead_commitment_eur": 1000000
       },
@@ -133,8 +107,8 @@
             "key": "lead_commitment_eur",
             "operator": "overlaps",
             "value": {
-              "min": 1000000,
-              "max": 2000000
+              "min": 0,
+              "max": 2499999
             }
           }
         ]
@@ -167,7 +141,7 @@
             "claim_id": "b1",
             "key": "ticket_eur",
             "operator": "compatible_with",
-            "value": 600000
+            "value": 500000
           }
         ]
       },

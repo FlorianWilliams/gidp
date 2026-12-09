@@ -1,39 +1,13 @@
 {
   "scenario": "co-investment-nominal",
   "profile": "gidp.profile.co-investment",
-  "notes": "A session declared under the co-investment profile. Qualification needs the five required dimensions examined and the ticket_meets predicate answered compatible in both directions to the same amount (profiles/co-investment-0.1.profile.json). The initiator's last report from B predates B's own predicate answer, so A asks once more after it (Section 14.6: no status-refresh message). The profile budgets ticket_eur and lead_commitment_eur; a budget needs a public, finite hypothesis model, which the scenario declares in `hypothesis_model` (a deployment choice, not part of the profile). The TypeScript implementation enforces it; the reference does not enforce a profile's budget (E-18).",
+  "notes": "A session declared under the co-investment profile. Qualification needs the five required dimensions examined and the ticket_meets predicate answered compatible in both directions to the same amount (profiles/co-investment-0.1.profile.json). The initiator's last report from B predates B's own predicate answer, so A asks once more after it (Section 14.6: no status-refresh message). The profile budgets ticket_eur and lead_commitment_eur over the hypothesis space its cell edges declare; both implementations enforce it (E-18), and every private value and candidate here lies on those edges.",
   "spec": [
     "14.1",
     "14.6",
     "15.2",
     "21"
   ],
-  "hypothesis_model": {
-    "ticket_eur": [
-      {
-        "min": 10000,
-        "max": 100000
-      },
-      {
-        "min": 100000,
-        "max": 500000
-      },
-      {
-        "min": 200000,
-        "max": 800000
-      },
-      {
-        "min": 1000000,
-        "max": 2000000
-      }
-    ],
-    "lead_commitment_eur": [
-      250000,
-      500000,
-      1000000,
-      2000000
-    ]
-  },
   "setup": {
     "A": {
       "conditions": {
@@ -48,7 +22,7 @@
         ],
         "ticket_eur": {
           "min": 100000,
-          "max": 500000
+          "max": 499999
         },
         "lead_commitment_eur": 1000000
       },
@@ -76,8 +50,8 @@
           "seed"
         ],
         "ticket_eur": {
-          "min": 200000,
-          "max": 800000
+          "min": 250000,
+          "max": 999999
         },
         "lead_commitment_eur": 1000000
       },
@@ -132,15 +106,15 @@
             "claim_id": "a4",
             "key": "ticket_eur",
             "operator": "compatible_with",
-            "value": 300000
+            "value": 250000
           },
           {
             "claim_id": "a5",
             "key": "lead_commitment_eur",
             "operator": "overlaps",
             "value": {
-              "min": 1000000,
-              "max": 2000000
+              "min": 0,
+              "max": 2499999
             }
           }
         ]
@@ -183,7 +157,7 @@
             "claim_id": "b1",
             "key": "ticket_eur",
             "operator": "compatible_with",
-            "value": 300000
+            "value": 250000
           }
         ]
       },

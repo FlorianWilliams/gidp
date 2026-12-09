@@ -36,10 +36,12 @@ adapter, not at the protocol.
   session-model draft; the TypeScript implementation is written to 0.1, and
   the harness reports them separately.
 - `interop/scenarios/`: sessions declared under a profile (the
-  co-investment profile), in the same grammar plus two top-level fields:
-  `profile`, the profile id declared in SessionOpen, and `hypothesis_model`,
-  the public, finite set of possible values a budget is computed against.
-  The model is a deployment choice; a profile does not supply it.
+  co-investment profile), in the same grammar plus a top-level `profile`
+  field, the profile id declared in SessionOpen. The harness derives from
+  the manifest the hypothesis space each budget is computed against
+  (`profiles/FORMAT.md`, E-18) and hands it to the TypeScript peer, whose
+  engine takes it as an argument; the reference reads the manifest
+  itself.
 
 A request the scenario does not mark `hold` is approved at once by the
 receiving Principal, the corpus convention for `approval_required`.
@@ -50,13 +52,15 @@ receiving Principal, the corpus convention for `approval_required`.
 |---|---|
 | Corpus, 0.1 (15 scenarios × 4) | 59 of 60 |
 | Corpus, 0.2 draft (2 × 4) | 5 of 8 |
-| Co-investment profile (3 × 4) | 12 of 12 |
+| Co-investment profile (4 × 4) | 16 of 16 |
 
 The one 0.1 failure is scenario 09 with the reference as A: the reference
 sends `authorized_scope: [NEGOTIATE_NONBINDING]` in its Handoff with no
 evidence, and the TypeScript recipient closes the session `unsupported`
 (`impl/SPEC-ISSUES.md`, E-16). The 0.2 failures are scenario 14 wherever the
-TypeScript engine plays a side. Findings of this run: E-13 to E-19.
+TypeScript engine plays a side. Findings of this run: E-13 to E-20. The
+fourth profile scenario spends the budget on `ticket_eur`; both
+implementations decline the same question (E-18).
 
 ## Line protocol
 
@@ -67,7 +71,7 @@ a refused command carries `refused` and emits nothing.
 
 | Command | Meaning |
 |---|---|
-| `init` `{role, setup, profile?, hypothesis_model?}` | Build the Agent from a corpus `setup` entry; `profile` is a manifest. |
+| `init` `{role, setup, profile?, hypothesis_model?}` | Build the Agent from a corpus `setup` entry; `profile` is a manifest, `hypothesis_model` the space the harness derived from it. |
 | `open` `{purpose, max_depth, profile_id, name}` | Side A opens. |
 | `ask` `{claims}` / `request_disclosure` `{attribute, purpose}` / `request_consent` `{action, scope}` | Send a request; the reply carries its `request_id`. |
 | `receive` `{message, hold?}` | Deliver a wire object; `hold` asks the receiver to hold a request for its Principal. |

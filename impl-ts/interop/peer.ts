@@ -36,7 +36,8 @@ function handle(cmd:any):unknown{
    role=cmd.role;peer=role==='A'?'B':'A';
    const profile:Profile|undefined=cmd.profile&&cmd.profile.profile?.id!=='core'?cmd.profile:undefined;
    // A profile's budget needs a public, finite hypothesis model (D07): the
-   // scenario supplies one, and each peer keeps its own ledger.
+   // harness derives it from the manifest (E-18), and each peer keeps its
+   // own ledger.
    const budget=cmd.hypothesis_model?{budget:new BudgetStore(join(mkdtempSync(join(tmpdir(),'gidp-peer-')),'ledger.json')),budgetDomains:cmd.hypothesis_model}:{};
    // profiles/FORMAT.md: `conditionally_compatible` never satisfies a joint
    // predicate, and a responder that wants it to hold answers truthfully.

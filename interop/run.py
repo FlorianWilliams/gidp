@@ -29,6 +29,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from peers import ROOT, make
 
 SCENARIOS = ROOT / "conformance" / "scenarios"
+
+
+def hypothesis_model(manifest: dict[str, Any] | None) -> dict[str, list[Any]] | None:
+    """The hypothesis space the manifest declares for each budgeted
+    attribute (profiles/FORMAT.md, E-18), handed to the TypeScript peer,
+    whose engine takes the model as an argument (its D07). The reference
+    reads the same manifest itself."""
+    if not manifest or not manifest.get("budget", {}).get("bits_per_attribute"):
+        return None
+    from gidp.profile import budgeted_bits, hypothesis_space
+
+    return {
+        key: list(hypothesis_space(manifest, key)) for key in budgeted_bits(manifest)
+    }
+
+
 PROFILE_SCENARIOS = Path(__file__).resolve().parent / "scenarios"
 PROFILES = ROOT / "profiles"
 SCHEMAS = ROOT / "impl" / "schema"
@@ -85,7 +101,7 @@ class Run:
                     "op": "init",
                     "role": role,
                     "profile": manifest,
-                    "hypothesis_model": scenario.get("hypothesis_model"),
+                    "hypothesis_model": hypothesis_model(manifest),
                     "setup": scenario["setup"].get(role, {}),
                 },
             )

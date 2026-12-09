@@ -1,37 +1,11 @@
 {
   "scenario": "co-investment-dimension-unexamined",
   "profile": "gidp.profile.co-investment",
-  "notes": "Everything the profile asks holds except that stage is never examined: the predicate holds in both directions, every answer is compatible, and neither side qualifies, because stage is a required dimension (Section 15.2, profiles/FORMAT.md). Same public hypothesis model as co-investment-nominal.",
+  "notes": "Everything the profile asks holds except that stage is never examined: the predicate holds in both directions, every answer is compatible, and neither side qualifies, because stage is a required dimension (Section 15.2, profiles/FORMAT.md).",
   "spec": [
     "15.2",
     "21"
   ],
-  "hypothesis_model": {
-    "ticket_eur": [
-      {
-        "min": 10000,
-        "max": 100000
-      },
-      {
-        "min": 100000,
-        "max": 500000
-      },
-      {
-        "min": 200000,
-        "max": 800000
-      },
-      {
-        "min": 1000000,
-        "max": 2000000
-      }
-    ],
-    "lead_commitment_eur": [
-      250000,
-      500000,
-      1000000,
-      2000000
-    ]
-  },
   "setup": {
     "A": {
       "conditions": {
@@ -46,7 +20,7 @@
         ],
         "ticket_eur": {
           "min": 100000,
-          "max": 500000
+          "max": 499999
         },
         "lead_commitment_eur": 1000000
       },
@@ -74,8 +48,8 @@
           "seed"
         ],
         "ticket_eur": {
-          "min": 200000,
-          "max": 800000
+          "min": 250000,
+          "max": 999999
         },
         "lead_commitment_eur": 1000000
       },
@@ -122,15 +96,15 @@
             "claim_id": "a4",
             "key": "ticket_eur",
             "operator": "compatible_with",
-            "value": 300000
+            "value": 250000
           },
           {
             "claim_id": "a5",
             "key": "lead_commitment_eur",
             "operator": "overlaps",
             "value": {
-              "min": 1000000,
-              "max": 2000000
+              "min": 0,
+              "max": 2499999
             }
           }
         ]
@@ -163,7 +137,7 @@
             "claim_id": "b1",
             "key": "ticket_eur",
             "operator": "compatible_with",
-            "value": 300000
+            "value": 250000
           }
         ]
       },
