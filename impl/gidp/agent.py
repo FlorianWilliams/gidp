@@ -77,6 +77,12 @@ def _soon(minutes: int = 15) -> datetime:
     return _now() + timedelta(minutes=minutes)
 
 
+#: The lifetime the reference gives a session through the deadlines of its
+#: SessionOpen and SessionAccept, longer than any request it sends, so that
+#: a request can expire while its session survives (E-21).
+SESSION_MINUTES = 60
+
+
 @dataclass
 class AuditEntry:
     """One line of the local audit trail (Section 25.3).
@@ -222,7 +228,7 @@ class Agent:
             max_depth=max_depth,
             profile=profile,
             features=list(features),
-            expires_at=_soon(),
+            expires_at=_soon(SESSION_MINUTES),
         )
         self.session.open(message)
         self._apply_profile()
@@ -266,7 +272,7 @@ class Agent:
             max_depth=depth,
             profile=message.profile,
             features=list(agreed),
-            expires_at=_soon(),
+            expires_at=_soon(SESSION_MINUTES),
         )
         self.session.accept(accept)
         self._note_own_dependencies()

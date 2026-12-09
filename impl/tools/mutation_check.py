@@ -392,6 +392,12 @@ MUTATIONS = (
         "            evidence={},",
     ),
     Mutation(
+        "a request expires before the session it belongs to (17.2, E-21)",
+        "gidp/agent.py",
+        "SESSION_MINUTES = 60",
+        "SESSION_MINUTES = 15",
+    ),
+    Mutation(
         "a floor is answered as the set its holder accepts (21, E-20)",
         "gidp/profile.py",
         '        return {"min": value}',

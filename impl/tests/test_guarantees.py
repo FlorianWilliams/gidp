@@ -598,3 +598,31 @@ def test_a_handoff_carries_the_emitters_evidence_for_each_level(ref):
     assert message.authorized_scope == [Authority.NEGOTIATE_NONBINDING]
     expected = {Authority.NEGOTIATE_NONBINDING: ref} if ref else {}
     assert message.evidence == expected
+
+
+def test_a_request_expires_before_the_session_it_belongs_to():
+    """E-21. 0.1 names the expiry of a session (Section 17.2) and gives it
+    no field; the TypeScript engine reads it as the earlier of the
+    SessionOpen and SessionAccept deadlines. Under that reading every
+    request the reference sends must expire before its session, or no
+    request can expire while the session survives (the 0.2 deadline
+    semantics). Checked for each request type, on both sides."""
+    from gidp.vocab import ConsentAction
+
+    a = Agent(ref="agent:a", standing_interest=_interest())
+    b = Agent(ref="agent:b", standing_interest=_interest())
+    opened = a.open_session("s-1", purpose="test")
+    accept = b.handle_session_open(opened)
+    a.confirm_accept(accept)
+    session_ends = min(opened.expires_at, accept.expires_at)
+    requests = [
+        a.ask([Claim(key="domain", operator=ClaimOperator.INTERSECTS,
+                     value=["enterprise_software"])]),
+        b.ask([Claim(key="domain", operator=ClaimOperator.INTERSECTS,
+                     value=["enterprise_software"])]),
+        a.request_disclosure("open_attribute", purpose="test"),
+        b.request_consent(ConsentAction.DISCLOSE_ATTRIBUTES, ["open_attribute"]),
+    ]
+    for request in requests:
+        assert request.expires_at < session_ends, (type(request).__name__,
+                                                  request.expires_at, session_ends)
