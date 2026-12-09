@@ -38,9 +38,10 @@ export interface Attribute {
   subject:string; type:string; operators:string[]; absent_means?:'unknown'|'declined';
   general_value_means?:'approximate_knowledge'|'accepted_set'; bounds?:{min?:number;max?:number};
   identifying?:boolean; retrieval?:boolean; bounds_exclusive?:boolean; values?:string[]; unit?:string;
+  shape?:'point'|'floor'|'ceiling'|Record<string,'point'|'floor'|'ceiling'>;
 }
 export interface Profile {
-  manifest?:string; profile:{id:string;version:string;wire:string;title:string;description:string};
+  manifest?:string; profile:{id:string;version:string;wire:string;title:string;description:string;roles?:string[]};
   attributes:Record<string,Attribute>;
   qualification:{required_dimensions:string[];joint_predicates?:{name:string;over:string[];semantics:string;computable_from:string}[];opportunity_meaning:string};
   budget?:{granularity?:Record<string,{min_bucket_width:number}>;bits_per_attribute?:Record<string,number>;scope?:string};

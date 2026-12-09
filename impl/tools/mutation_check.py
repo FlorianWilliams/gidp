@@ -367,6 +367,12 @@ MUTATIONS = (
         "        key = (profile, self.standing_interest.id)",
         "        key = (profile, self.session.session_id if self.session else '')",
     ),
+    Mutation(
+        "a floor is answered as the set its holder accepts (21, E-20)",
+        "gidp/profile.py",
+        '        return {"min": value}',
+        "        return value",
+    ),
 )
 
 

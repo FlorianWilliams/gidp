@@ -1,6 +1,10 @@
 {
   "scenario": "co-investment-candidate-refused",
   "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
   "notes": "Each private ticket range overlaps a band both could ask about, yet the candidate amount lies outside the follower's range: the follower answers incompatible and the session cannot qualify (profiles/co-investment-0.1.profile.json, ticket_meets).",
   "spec": [
     "14.6",

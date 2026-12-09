@@ -18,6 +18,15 @@ export function valueOf(i:Interest,key:string):JSONValue|undefined{
  return i.conditions[key];
 }
 export const identity=(p:Profile,k:string)=>k==='principal_identity'||!!p.attributes[k]?.identifying;
+// E-20: a value's shape comes from the manifest and the holder's role, never
+// from the value. A floor accepts its value and more, a ceiling its value and
+// less; the claim is answered against that set.
+export function held(p:Profile|undefined,key:string,role:string|undefined,value:JSONValue|undefined):JSONValue|undefined{
+ const attr=p?.attributes?.[key];if(!attr||attr.type==='range'||typeof value!=='number')return value;
+ const raw=attr.shape??'point';const shape=typeof raw==='string'?raw:role!==undefined?raw[role]:undefined;
+ if(shape===undefined)throw Error(`E-20: ${key} has a shape per role and this agent has no role`);
+ return shape==='floor'?{min:value}:shape==='ceiling'?{max:value}:value;
+}
 export function interval(v:unknown):[number,number]|undefined {
  if(typeof v==='number'&&Number.isFinite(v))return[v,v];
  if(v&&typeof v==='object'&&!Array.isArray(v)){
@@ -45,7 +54,6 @@ export function truthful(c:Claim,held:JSONValue|undefined,p:Profile,h:Record<str
  }
  if(c.operator==='overlaps'){
   const a=interval(c.value);let b=interval(held);
-  if(c.key==='lead_commitment_eur'&&p.profile.id==='gidp.profile.co-investment'&&typeof held==='number')b=[held,Infinity];
   if(!a||!b||typeof c.value!=='object')return'unknown';
   const overlap=attr?.bounds_exclusive?Math.max(a[0],b[0])<Math.min(a[1],b[1]):Math.max(a[0],b[0])<=Math.min(a[1],b[1]);
   return overlap?'compatible':'incompatible';

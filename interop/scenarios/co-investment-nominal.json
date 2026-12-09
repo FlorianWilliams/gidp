@@ -1,6 +1,10 @@
 {
   "scenario": "co-investment-nominal",
   "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
   "notes": "A session declared under the co-investment profile. Qualification needs the five required dimensions examined and the ticket_meets predicate answered compatible in both directions to the same amount (profiles/co-investment-0.1.profile.json). The initiator's last report from B predates B's own predicate answer, so A asks once more after it (Section 14.6: no status-refresh message). The profile budgets ticket_eur and lead_commitment_eur over the hypothesis space its cell edges declare; both implementations enforce it (E-18), and every private value and candidate here lies on those edges.",
   "spec": [
     "14.1",

@@ -1,6 +1,10 @@
 {
   "scenario": "co-investment-budget-exhausted",
   "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
   "notes": "The profile's budget on ticket_eur, three bits over the 45 ranges its nine cells allow (profiles/co-investment-0.1.profile.json, E-18), spent by one counterparty's questions to the follower. The first candidate leaves 25 ranges consistent; the second would leave 5 if answered incompatible, more than three bits, so it is declined whatever the follower's range; asking the first again reveals nothing new and is answered. Both implementations must decline the same question.",
   "spec": [
     "24.3",

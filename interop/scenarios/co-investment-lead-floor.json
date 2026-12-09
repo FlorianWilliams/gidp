@@ -1,0 +1,124 @@
+{
+  "scenario": "co-investment-lead-floor",
+  "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
+  "notes": "The lead is a floor for the follower and a fact for the round (profiles/co-investment-0.1.profile.json, `shape`; E-20). Both hold 1 000 000. Asked whether the lead lies between 2 500 000 and 9 999 999, the follower answers compatible, since it accepts any lead at or above its floor; the round answers incompatible, since its lead is 1 000 000. Before E-20 the reference read both as points and the TypeScript engine both as floors.",
+  "spec": [
+    "21",
+    "15.1"
+  ],
+  "setup": {
+    "A": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 100000,
+          "max": 499999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 250000,
+          "max": 999999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "co_investment"
+      }
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "lead_commitment_eur",
+            "operator": "overlaps",
+            "value": {
+              "min": 2500000,
+              "max": 9999999
+            }
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        }
+      ]
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "lead_commitment_eur",
+            "operator": "overlaps",
+            "value": {
+              "min": 2500000,
+              "max": 9999999
+            }
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "incompatible"
+        }
+      ]
+    }
+  ]
+}

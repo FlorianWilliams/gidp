@@ -197,6 +197,11 @@ class PyPeer:
         manifest = cmd.get("profile")
         if manifest:
             self.agent.profiles = {manifest["profile"]["id"]: manifest}
+            if cmd.get("profile_role"):
+                # E-20: the side this Agent takes under the profile.
+                self.agent.profile_roles[manifest["profile"]["id"]] = cmd[
+                    "profile_role"
+                ]
 
     def op_open(self, cmd, out, notes):
         self.purpose = cmd["purpose"]

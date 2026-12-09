@@ -31,7 +31,9 @@ from peers import ROOT, make
 SCENARIOS = ROOT / "conformance" / "scenarios"
 
 
-def hypothesis_model(manifest: dict[str, Any] | None) -> dict[str, list[Any]] | None:
+def hypothesis_model(
+    manifest: dict[str, Any] | None, role: str | None = None
+) -> dict[str, list[Any]] | None:
     """The hypothesis space the manifest declares for each budgeted
     attribute (profiles/FORMAT.md, E-18), handed to the TypeScript peer,
     whose engine takes the model as an argument (its D07). The reference
@@ -41,7 +43,8 @@ def hypothesis_model(manifest: dict[str, Any] | None) -> dict[str, list[Any]] | 
     from gidp.profile import budgeted_bits, hypothesis_space
 
     return {
-        key: list(hypothesis_space(manifest, key)) for key in budgeted_bits(manifest)
+        key: list(hypothesis_space(manifest, key, role))
+        for key in budgeted_bits(manifest)
     }
 
 
@@ -101,7 +104,10 @@ class Run:
                     "op": "init",
                     "role": role,
                     "profile": manifest,
-                    "hypothesis_model": hypothesis_model(manifest),
+                    "profile_role": scenario.get("roles", {}).get(role),
+                    "hypothesis_model": hypothesis_model(
+                        manifest, scenario.get("roles", {}).get(role)
+                    ),
                     "setup": scenario["setup"].get(role, {}),
                 },
             )

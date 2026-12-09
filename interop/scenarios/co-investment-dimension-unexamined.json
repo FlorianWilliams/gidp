@@ -1,6 +1,10 @@
 {
   "scenario": "co-investment-dimension-unexamined",
   "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
   "notes": "Everything the profile asks holds except that stage is never examined: the predicate holds in both directions, every answer is compatible, and neither side qualifies, because stage is a required dimension (Section 15.2, profiles/FORMAT.md).",
   "spec": [
     "15.2",

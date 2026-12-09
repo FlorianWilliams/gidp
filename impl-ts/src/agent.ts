@@ -1,6 +1,6 @@
 import {BudgetStore} from './budget.ts';
 import {validateWire} from './schema.ts';
-import {coarsen,exposure,granularity,hierarchy,identity,parseClass,policyOf,privateFragment,truthful,valueOf} from './evaluate.ts';
+import {coarsen,exposure,granularity,held,hierarchy,identity,parseClass,policyOf,privateFragment,truthful,valueOf} from './evaluate.ts';
 import {canonical,clone,CORE,LEVELS,RESULTS,unique} from './types.ts';
 import type {Accept,Answer,Ask,Claim,CloseReason,Consent,ConsentAction,Decision,Disclosure,Disclose,Fixture,Handoff,IdentityStatus,Interest,JSONValue,Level,Open,Opportunity,Profile,Request,Response,Result,Role,State,Status,Wire} from './types.ts';
 
@@ -21,6 +21,7 @@ export interface Session {
 export interface AgentOptions {
  profile?:Profile;maxDepth?:'network'|'session';features?:string[];trustProperties?:string[];
  budget?:BudgetStore;budgetDomains?:Record<string,JSONValue[]>;
+ profileRole?:string;
  evaluate?:(claim:Claim,interest:Interest,received:ReadonlyMap<string,CachedValue>)=>{result:Result;requires?:string[]}|undefined;
  disclosureConditions?:Record<string,{reciprocal?:boolean;verification_required?:string[];allowFirst?:boolean}>;
  verifyCredential?:(reference:string,credential:unknown)=>boolean;
@@ -206,13 +207,13 @@ export class Agent {
     else if(!granularity(c,s.profile))result='declined';
     else {
      const external=this.options.evaluate?.(c,this.interest,s.received);
-     const evaluate=(value:JSONValue|undefined)=>coarsen(truthful(c,value,s.profile,hierarchy(this.interest,s.profile,c.key)),this.options.coarsenEvaluationOnly===false&&cls==='evaluation_only'?'session':cls,r.allowed_results);
+     const evaluate=(value:JSONValue|undefined)=>coarsen(truthful(c,held(s.profile,c.key,this.options.profileRole,value),s.profile,hierarchy(this.interest,s.profile,c.key)),this.options.coarsenEvaluationOnly===false&&cls==='evaluation_only'?'session':cls,r.allowed_results);
      const bits=s.profile.budget?.bits_per_attribute?.[c.key];
      if(bits!==undefined){
       if(this.options.budget){const decision=this.options.budget.decide(this.interest.id,c.key,this.options.budgetDomains?.[c.key],bits,h=>evaluate(h),()=>evaluate(valueOf(this.interest,c.key)));result=decision.result;if(decision.reason)this.note('budget',{request_id:r.request_id,claim_id:c.claim_id,reason:decision.reason});}
       else{result='declined';this.note('budget',{request_id:r.request_id,reason:'D07: durable budget unavailable'});}
      }else if(external){
-      const base=truthful(c,valueOf(this.interest,c.key),s.profile,hierarchy(this.interest,s.profile,c.key));
+      const base=truthful(c,held(s.profile,c.key,this.options.profileRole,valueOf(this.interest,c.key)),s.profile,hierarchy(this.interest,s.profile,c.key));
       const permitted:readonly Result[]=base==='compatible'?['compatible','conditionally_compatible','unknown','declined']:base==='incompatible'?['incompatible','unknown','declined']:RESULTS;
       if(!permitted.includes(external.result)){result='declined';this.note('evaluator_rejected',{request_id:r.request_id,claim_id:c.claim_id,rule:'§15.5'});}
       else{result=coarsen(external.result,cls,r.allowed_results);requires=result==='requires_disclosure'?(external.requires??[]):[];}

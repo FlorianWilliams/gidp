@@ -19,7 +19,8 @@ const fixture=(ticket:JSONValue):Fixture=>({
 });
 const bus=new MemoryLink();
 const options={profile,budget:new BudgetStore(ledger),budgetDomains:domains,coarsenEvaluationOnly:false};
-const A=bus.add('A',fixture({min:100000,max:500000}),options),B=bus.add('B',fixture({min:200000,max:800000}),options);
+// E-20: the lead's shape depends on the side; A is the follower, B the round.
+const A=bus.add('A',fixture({min:100000,max:500000}),{...options,profileRole:'follower'}),B=bus.add('B',fixture({min:200000,max:800000}),{...options,profileRole:'round'});
 const id=A.open('B',{purpose:'co_investment'});bus.flush();
 const questions=()=>[
  {key:'sector',operator:'intersects',value:['ai_infrastructure']},

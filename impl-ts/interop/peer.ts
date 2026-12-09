@@ -45,7 +45,9 @@ function handle(cmd:any):unknown{
    // by default (D06), so under a profile with joint predicates the peer is
    // deployed with coarsening off, as the co-investment demo is.
    const truthful=profile?.qualification.joint_predicates?.length?{coarsenEvaluationOnly:false}:{};
-   agent=new Agent(role,makeInterest(`si:${role}`,cmd.setup??{},false),link,profile?{profile,...budget,...truthful}:{});
+   // E-20: the side this agent takes under the profile, from the harness.
+   const side=cmd.profile_role?{profileRole:cmd.profile_role}:{};
+   agent=new Agent(role,makeInterest(`si:${role}`,cmd.setup??{},false),link,profile?{profile,...budget,...truthful,...side}:{});
    return {};
   }
   case 'open':session=need().open(peer,{purpose:cmd.purpose,max_depth:cmd.max_depth,profile:cmd.profile_id??'core'});return {};
