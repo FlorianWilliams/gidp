@@ -200,10 +200,14 @@ and per role for every role the profile names; granularity and budget
 entries name
 declared attributes; no unknown fields anywhere. A manifest that passes
 can be implemented from this document and the specification alone. That
-is the format's conformance bar, and the two instances in this directory
-(`co-investment`, narrow and numeric; `executive-succession`, relational
-and asymmetric) exist to hold it: the same core and the same corpus serve
-two verticals, with no protocol work between them.
+is the format's conformance bar. The instances in this directory hold it:
+`co-investment`, narrow and numeric, is the reference vertical, verified
+end to end between two implementations; `executive-succession`,
+relational and asymmetric, `recruiting` and `procurement` are exploration
+verticals, each with a few cross-implementation scenarios, kept to find
+what the format does not yet say (`spec/drafts/profile-format-0.2.md`).
+The same core and the same corpus serve all four, with no protocol work
+between them.
 
 The first independent implementation (October 2026) implemented the
 co-investment instance from this document and the specification alone,

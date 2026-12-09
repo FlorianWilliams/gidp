@@ -1,0 +1,272 @@
+{
+  "scenario": "procurement-nominal",
+  "profile": "gidp.profile.procurement",
+  "roles": {
+    "A": "buyer",
+    "B": "supplier"
+  },
+  "spec": [
+    "14.2",
+    "15.2",
+    "21"
+  ],
+  "notes": "Exploration scenario under the procurement profile (A the buyer, B the supplier). Unit price is a ceiling for the buyer and a floor for the supplier; price_meets holds when both answer compatible to the same price. The supplier delivers to `western_europe` under accepted_set and answers `france` compatible (E-22). Volume is budgeted over 20 cells of 10,000 units.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "category": [
+          "electronics"
+        ],
+        "delivery_region": [
+          "france"
+        ],
+        "annual_volume_units": {
+          "min": 50000,
+          "max": 59999
+        },
+        "unit_price_eur_cents": 500,
+        "lead_time_days": 30,
+        "payment_terms_days": 60,
+        "certifications": [
+          "iso_9001"
+        ]
+      },
+      "hierarchies": {
+        "delivery_region": {
+          "france": "western_europe",
+          "germany": "western_europe",
+          "benelux": "western_europe",
+          "western_europe": "europe",
+          "iberia": "europe",
+          "nordics": "europe"
+        }
+      },
+      "policy": {
+        "category": "discovery",
+        "delivery_region": "discovery",
+        "certifications": "discovery",
+        "annual_volume_units": "session",
+        "unit_price_eur_cents": "session",
+        "lead_time_days": "session",
+        "payment_terms_days": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "category": [
+          "electronics",
+          "industrial_components"
+        ],
+        "delivery_region": [
+          "western_europe"
+        ],
+        "annual_volume_units": {
+          "min": 20000,
+          "max": 99999
+        },
+        "unit_price_eur_cents": 300,
+        "lead_time_days": 21,
+        "payment_terms_days": 60,
+        "certifications": [
+          "iso_9001",
+          "iso_14001"
+        ]
+      },
+      "hierarchies": {
+        "delivery_region": {
+          "france": "western_europe",
+          "germany": "western_europe",
+          "benelux": "western_europe",
+          "western_europe": "europe",
+          "iberia": "europe",
+          "nordics": "europe"
+        }
+      },
+      "policy": {
+        "category": "discovery",
+        "delivery_region": "discovery",
+        "certifications": "discovery",
+        "annual_volume_units": "session",
+        "unit_price_eur_cents": "session",
+        "lead_time_days": "session",
+        "payment_terms_days": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "procurement"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "category",
+            "operator": "intersects",
+            "value": [
+              "electronics"
+            ]
+          },
+          {
+            "claim_id": "a2",
+            "key": "delivery_region",
+            "operator": "intersects",
+            "value": [
+              "france"
+            ]
+          },
+          {
+            "claim_id": "a3",
+            "key": "annual_volume_units",
+            "operator": "overlaps",
+            "value": {
+              "min": 40000,
+              "max": 69999
+            }
+          },
+          {
+            "claim_id": "a4",
+            "key": "lead_time_days",
+            "operator": "overlaps",
+            "value": {
+              "min": 0,
+              "max": 29
+            }
+          },
+          {
+            "claim_id": "a5",
+            "key": "unit_price_eur_cents",
+            "operator": "compatible_with",
+            "value": 400
+          },
+          {
+            "claim_id": "a6",
+            "key": "certifications",
+            "operator": "intersects",
+            "value": [
+              "iso_9001"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a2",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a3",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a4",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a5",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a6",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "unit_price_eur_cents",
+            "operator": "compatible_with",
+            "value": 400
+          },
+          {
+            "claim_id": "b2",
+            "key": "delivery_region",
+            "operator": "intersects",
+            "value": [
+              "france"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "b2",
+          "result": "compatible"
+        }
+      ]
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a7",
+            "key": "category",
+            "operator": "intersects",
+            "value": [
+              "electronics"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a7",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "potentially_compatible"
+    },
+    {
+      "qualify": {
+        "role": "B",
+        "expect": true
+      }
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": true
+      }
+    },
+    {
+      "opportunities": {
+        "role": "A",
+        "expect": 1
+      }
+    }
+  ]
+}

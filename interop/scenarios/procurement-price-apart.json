@@ -1,0 +1,165 @@
+{
+  "scenario": "procurement-price-apart",
+  "profile": "gidp.profile.procurement",
+  "roles": {
+    "A": "buyer",
+    "B": "supplier"
+  },
+  "spec": [
+    "14.2",
+    "15.2",
+    "21"
+  ],
+  "notes": "The buyer's ceiling (250 cents) lies below the supplier's floor (300 cents): asked about 400, the buyer answers incompatible and price_meets cannot hold.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "category": [
+          "electronics"
+        ],
+        "delivery_region": [
+          "france"
+        ],
+        "annual_volume_units": {
+          "min": 50000,
+          "max": 59999
+        },
+        "unit_price_eur_cents": 250,
+        "lead_time_days": 30,
+        "payment_terms_days": 60,
+        "certifications": [
+          "iso_9001"
+        ]
+      },
+      "hierarchies": {
+        "delivery_region": {
+          "france": "western_europe",
+          "germany": "western_europe",
+          "benelux": "western_europe",
+          "western_europe": "europe",
+          "iberia": "europe",
+          "nordics": "europe"
+        }
+      },
+      "policy": {
+        "category": "discovery",
+        "delivery_region": "discovery",
+        "certifications": "discovery",
+        "annual_volume_units": "session",
+        "unit_price_eur_cents": "session",
+        "lead_time_days": "session",
+        "payment_terms_days": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "category": [
+          "electronics",
+          "industrial_components"
+        ],
+        "delivery_region": [
+          "western_europe"
+        ],
+        "annual_volume_units": {
+          "min": 20000,
+          "max": 99999
+        },
+        "unit_price_eur_cents": 300,
+        "lead_time_days": 21,
+        "payment_terms_days": 60,
+        "certifications": [
+          "iso_9001",
+          "iso_14001"
+        ]
+      },
+      "hierarchies": {
+        "delivery_region": {
+          "france": "western_europe",
+          "germany": "western_europe",
+          "benelux": "western_europe",
+          "western_europe": "europe",
+          "iberia": "europe",
+          "nordics": "europe"
+        }
+      },
+      "policy": {
+        "category": "discovery",
+        "delivery_region": "discovery",
+        "certifications": "discovery",
+        "annual_volume_units": "session",
+        "unit_price_eur_cents": "session",
+        "lead_time_days": "session",
+        "payment_terms_days": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "procurement"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "unit_price_eur_cents",
+            "operator": "compatible_with",
+            "value": 400
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "unit_price_eur_cents",
+            "operator": "compatible_with",
+            "value": 400
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "incompatible"
+        }
+      ],
+      "expect_status": "incompatible"
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "opportunities": {
+        "role": "A",
+        "expect": 0
+      }
+    }
+  ]
+}

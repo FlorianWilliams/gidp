@@ -1,0 +1,250 @@
+{
+  "scenario": "executive-succession-nominal",
+  "profile": "gidp.profile.executive-succession",
+  "roles": {
+    "A": "candidate",
+    "B": "organisation"
+  },
+  "notes": "An exploration scenario under the executive-succession profile (A the candidate, B the organisation). Qualification needs role, sector, scale and location examined and package_feasible answered compatible in both directions to the same equity level. Location is hierarchical: the organisation holds `paris` and places it under `france` in its own Standing Interest, so it answers `france` compatible; the candidate holds `france` under accepted_set, so it answers `paris` compatible (profiles/FORMAT.md, general_value_means). Each side's hierarchy is its own and is never transmitted (Section 14.2).",
+  "spec": [
+    "14.2",
+    "15.2",
+    "21"
+  ],
+  "setup": {
+    "A": {
+      "conditions": {
+        "role": "cto",
+        "sector": [
+          "b2b_software",
+          "fintech"
+        ],
+        "company_arr_eur": {
+          "min": 10000000,
+          "max": 49999999
+        },
+        "location": [
+          "france"
+        ],
+        "equity_pct": {
+          "min": 2,
+          "max": 24
+        }
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "france": "europe",
+          "london": "uk",
+          "uk": "europe",
+          "berlin": "dach",
+          "dach": "europe",
+          "amsterdam": "europe"
+        }
+      },
+      "policy": {
+        "role": "discovery",
+        "sector": "discovery",
+        "location": "discovery",
+        "company_arr_eur": "session",
+        "equity_pct": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "role": "cto",
+        "sector": [
+          "b2b_software"
+        ],
+        "company_arr_eur": {
+          "min": 20000000,
+          "max": 24999999
+        },
+        "location": [
+          "paris"
+        ],
+        "equity_pct": {
+          "min": 0,
+          "max": 4
+        }
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "france": "europe",
+          "london": "uk",
+          "uk": "europe",
+          "berlin": "dach",
+          "dach": "europe",
+          "amsterdam": "europe"
+        }
+      },
+      "policy": {
+        "role": "discovery",
+        "sector": "discovery",
+        "location": "discovery",
+        "company_arr_eur": "session",
+        "equity_pct": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "executive_succession"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "role",
+            "operator": "equals",
+            "value": "cto"
+          },
+          {
+            "claim_id": "a2",
+            "key": "sector",
+            "operator": "intersects",
+            "value": [
+              "b2b_software"
+            ]
+          },
+          {
+            "claim_id": "a3",
+            "key": "company_arr_eur",
+            "operator": "overlaps",
+            "value": {
+              "min": 10000000,
+              "max": 49999999
+            }
+          },
+          {
+            "claim_id": "a4",
+            "key": "location",
+            "operator": "intersects",
+            "value": [
+              "france"
+            ]
+          },
+          {
+            "claim_id": "a5",
+            "key": "equity_pct",
+            "operator": "compatible_with",
+            "value": 3
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a2",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a3",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a4",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a5",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "equity_pct",
+            "operator": "compatible_with",
+            "value": 3
+          },
+          {
+            "claim_id": "b2",
+            "key": "location",
+            "operator": "intersects",
+            "value": [
+              "paris"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "b2",
+          "result": "compatible"
+        }
+      ]
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a6",
+            "key": "role",
+            "operator": "equals",
+            "value": "cto"
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a6",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "potentially_compatible"
+    },
+    {
+      "qualify": {
+        "role": "B",
+        "expect": true
+      }
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": true
+      }
+    },
+    {
+      "opportunities": {
+        "role": "A",
+        "expect": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "scenario": "recruiting-salary-apart",
+  "profile": "gidp.profile.recruiting",
+  "roles": {
+    "A": "candidate",
+    "B": "employer"
+  },
+  "spec": [
+    "14.2",
+    "15.2",
+    "21"
+  ],
+  "notes": "The candidate's floor (120,000) lies above the employer's ceiling (100,000). Each side's value overlaps a band either could ask, yet no amount lies in both: asked about 100,000, the candidate answers incompatible and salary_meets cannot hold.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql",
+          "go"
+        ],
+        "location": [
+          "france"
+        ],
+        "work_mode": [
+          "hybrid",
+          "remote"
+        ],
+        "salary_eur": 120000,
+        "start_weeks": 8
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql"
+        ],
+        "location": [
+          "paris"
+        ],
+        "work_mode": [
+          "hybrid"
+        ],
+        "salary_eur": 100000,
+        "start_weeks": 12
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "recruiting"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 100000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 100000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "incompatible"
+        }
+      ],
+      "expect_status": "incompatible"
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "opportunities": {
+        "role": "A",
+        "expect": 0
+      }
+    }
+  ]
+}

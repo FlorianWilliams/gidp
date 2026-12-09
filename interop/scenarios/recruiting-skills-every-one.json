@@ -1,0 +1,173 @@
+{
+  "scenario": "recruiting-skills-every-one",
+  "profile": "gidp.profile.recruiting",
+  "roles": {
+    "A": "candidate",
+    "B": "employer"
+  },
+  "spec": [
+    "14.2",
+    "15.2",
+    "21"
+  ],
+  "notes": "The candidate holds python and go; the employer needs python and sql. Asked as one claim, `skills intersects [python, sql]` is compatible, because intersects tests whether any asked value is held: a requirement of every skill read from that answer would be a false positive. Asked per skill, `sql` is incompatible and the session closes. The core has no containment operator; the profile can only say, in prose, that such a requirement is asked one value per claim.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "go"
+        ],
+        "location": [
+          "france"
+        ],
+        "work_mode": [
+          "hybrid",
+          "remote"
+        ],
+        "salary_eur": 70000,
+        "start_weeks": 8
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql"
+        ],
+        "location": [
+          "paris"
+        ],
+        "work_mode": [
+          "hybrid"
+        ],
+        "salary_eur": 100000,
+        "start_weeks": 12
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "recruiting"
+      }
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "skills",
+            "operator": "intersects",
+            "value": [
+              "python",
+              "sql"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b2",
+            "key": "skills",
+            "operator": "intersects",
+            "value": [
+              "sql"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b2",
+          "result": "incompatible"
+        }
+      ],
+      "expect_status": "incompatible"
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "state": {
+        "role": "B",
+        "expect": "CLOSED"
+      }
+    }
+  ]
+}

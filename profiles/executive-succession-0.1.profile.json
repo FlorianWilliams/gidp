@@ -5,7 +5,11 @@
     "version": "0.1",
     "wire": "gidp/0.1",
     "title": "Executive succession",
-    "description": "Private discovery between an executive who is not looking and an organisation that has no announced search: person-to-organisation, asymmetric by nature, identity gated on both sides."
+    "description": "Private discovery between an executive who is not looking and an organisation that has no announced search: person-to-organisation, asymmetric by nature, identity gated on both sides.",
+    "roles": [
+      "candidate",
+      "organisation"
+    ]
   },
   "attributes": {
     "role": {

@@ -1,0 +1,214 @@
+{
+  "manifest": "gidp-profile/0.1",
+  "profile": {
+    "id": "gidp.profile.recruiting",
+    "version": "0.1",
+    "wire": "gidp/0.1",
+    "title": "Recruiting",
+    "description": "Private discovery between a candidate who is not on the market and an employer with an unannounced opening: each side holds conditions on the other, and pay is the value both protect.",
+    "roles": [
+      "candidate",
+      "employer"
+    ]
+  },
+  "attributes": {
+    "role_family": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the candidate (the families they can credibly work in), a requirement for the employer (the family of the opening).",
+      "type": "enum",
+      "values": [
+        "software_engineering",
+        "data",
+        "product",
+        "design",
+        "sales",
+        "operations"
+      ],
+      "general_value_means": "accepted_set",
+      "operators": [
+        "equals",
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "retrieval": true
+    },
+    "seniority": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the candidate, a requirement for the employer.",
+      "type": "enum",
+      "values": [
+        "junior",
+        "mid",
+        "senior",
+        "staff",
+        "principal"
+      ],
+      "general_value_means": "accepted_set",
+      "operators": [
+        "equals",
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "retrieval": true,
+      "description": "Unordered on the wire: a level is matched as a label, not compared."
+    },
+    "skills": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the candidate (the skills held), a requirement for the employer (the skills the opening needs, every one of them).",
+      "type": "set",
+      "values": [
+        "python",
+        "typescript",
+        "go",
+        "rust",
+        "sql",
+        "kubernetes",
+        "machine_learning"
+      ],
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "description": "`intersects` tests whether any asked skill is held. A requirement of every skill in a list is asked one skill per claim; the core has no operator for containment of a whole set."
+    },
+    "location": {
+      "subject": "side_dependent",
+      "subject_note": "An accepted set for the candidate, a fact for the employer (where the role sits).",
+      "type": "set",
+      "values": [
+        "paris",
+        "lyon",
+        "berlin",
+        "munich",
+        "amsterdam",
+        "london",
+        "france",
+        "germany",
+        "netherlands",
+        "uk",
+        "europe"
+      ],
+      "general_value_means": "accepted_set",
+      "operators": [
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "retrieval": true,
+      "description": "Hierarchical: each side places its own values in its Standing Interest (Section 14.2)."
+    },
+    "work_mode": {
+      "subject": "preference",
+      "type": "enum",
+      "values": [
+        "onsite",
+        "hybrid",
+        "remote"
+      ],
+      "general_value_means": "accepted_set",
+      "operators": [
+        "equals",
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "retrieval": true
+    },
+    "salary_eur": {
+      "subject": "side_dependent",
+      "subject_note": "A requirement for the candidate (the least they accept), a preference for the employer (the most it can pay).",
+      "type": "money",
+      "unit": "EUR",
+      "shape": {
+        "candidate": "floor",
+        "employer": "ceiling"
+      },
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "overlaps",
+        "compatible_with"
+      ],
+      "absent_means": "declined",
+      "description": "Annual base salary. The candidate holds a floor and accepts any amount at or above it; the employer holds a ceiling and accepts any amount at or below it. Typically evaluation_only on both sides."
+    },
+    "start_weeks": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the candidate (weeks before they can start), a requirement for the employer (the latest start it accepts).",
+      "type": "integer",
+      "unit": "weeks",
+      "shape": {
+        "candidate": "point",
+        "employer": "ceiling"
+      },
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "overlaps"
+      ],
+      "absent_means": "unknown"
+    },
+    "principal_identity": {
+      "subject": "fact",
+      "type": "string",
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "equals"
+      ],
+      "absent_means": "declined",
+      "identifying": true,
+      "retrieval": false,
+      "description": "Identifying, never retrievable, travels only under reveal_identity (specification Section 10.6)."
+    }
+  },
+  "qualification": {
+    "required_dimensions": [
+      "role_family",
+      "seniority",
+      "location",
+      "salary_eur"
+    ],
+    "joint_predicates": [
+      {
+        "name": "salary_meets",
+        "over": [
+          "salary_eur"
+        ],
+        "semantics": "There exists a salary inside both the candidate's floor and the employer's ceiling. On the wire: each side asks `salary_eur compatible_with <amount>`, an amount on the lattice; each responder answers whether that amount is one it accepts. The predicate holds when both directions answered `compatible` to the same amount.",
+        "computable_from": "private_evaluation",
+        "wire": {
+          "key": "salary_eur",
+          "operator": "compatible_with",
+          "value": "point",
+          "satisfied_when": "both_directions"
+        }
+      }
+    ],
+    "opportunity_meaning": "A qualified Opportunity asserts that role family, seniority, location and salary were each examined and found compatible, or conditionally compatible and then listed in open_conditions, and that salary_meets held for at least one amount answered in both directions. It asserts neither identity, nor availability, nor that either Principal has decided anything."
+  },
+  "budget": {
+    "granularity": {
+      "salary_eur": {
+        "edges": [
+          30000,
+          40000,
+          50000,
+          60000,
+          70000,
+          85000,
+          100000,
+          120000,
+          150000,
+          200000,
+          300000
+        ]
+      }
+    },
+    "prior": "uniform",
+    "bits_per_attribute": {},
+    "scope": "per_standing_interest"
+  },
+  "extensions": {
+    "intended_use": [
+      "gidp.profile.recruiting:interview_scheduling"
+    ],
+    "operators": []
+  }
+}

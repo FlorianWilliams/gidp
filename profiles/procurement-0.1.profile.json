@@ -1,0 +1,210 @@
+{
+  "manifest": "gidp-profile/0.1",
+  "profile": {
+    "id": "gidp.profile.procurement",
+    "version": "0.1",
+    "wire": "gidp/0.1",
+    "title": "B2B procurement",
+    "description": "Private discovery between a buyer sourcing a component without issuing a public tender and a supplier with capacity it does not advertise: price, lead time and terms are held as limits by each side.",
+    "roles": [
+      "buyer",
+      "supplier"
+    ]
+  },
+  "attributes": {
+    "category": {
+      "subject": "side_dependent",
+      "subject_note": "A requirement for the buyer (the category sourced), a fact for the supplier (the categories it supplies).",
+      "type": "set",
+      "values": [
+        "industrial_components",
+        "packaging",
+        "electronics",
+        "chemicals",
+        "logistics_services"
+      ],
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "retrieval": true
+    },
+    "delivery_region": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the buyer (where goods are delivered), an accepted set for the supplier (where it delivers).",
+      "type": "set",
+      "values": [
+        "france",
+        "germany",
+        "benelux",
+        "iberia",
+        "nordics",
+        "western_europe",
+        "europe"
+      ],
+      "general_value_means": "accepted_set",
+      "operators": [
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "retrieval": true,
+      "description": "Hierarchical: each side places its own values in its Standing Interest (Section 14.2)."
+    },
+    "annual_volume_units": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the buyer (the volume it needs), a preference for the supplier (the volumes it can serve).",
+      "type": "range",
+      "unit": "units",
+      "bounds": {
+        "min": 0,
+        "max": 199999
+      },
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "overlaps"
+      ],
+      "absent_means": "unknown"
+    },
+    "unit_price_eur_cents": {
+      "subject": "side_dependent",
+      "subject_note": "A preference for the buyer (the most it pays per unit), a requirement for the supplier (the least it accepts).",
+      "type": "money",
+      "unit": "EUR cents",
+      "shape": {
+        "buyer": "ceiling",
+        "supplier": "floor"
+      },
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "overlaps",
+        "compatible_with"
+      ],
+      "absent_means": "declined",
+      "description": "Price per unit at the volume in question. A supplier's floor that depends on volume cannot be held as one value; see the description of annual_volume_units."
+    },
+    "lead_time_days": {
+      "subject": "side_dependent",
+      "subject_note": "A requirement for the buyer (the longest lead time it accepts), a fact for the supplier (its lead time).",
+      "type": "integer",
+      "unit": "days",
+      "shape": {
+        "buyer": "ceiling",
+        "supplier": "point"
+      },
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "overlaps"
+      ],
+      "absent_means": "unknown"
+    },
+    "payment_terms_days": {
+      "subject": "side_dependent",
+      "subject_note": "A requirement for the buyer (the shortest term it pays on), a preference for the supplier (the longest term it grants).",
+      "type": "integer",
+      "unit": "days",
+      "shape": {
+        "buyer": "floor",
+        "supplier": "ceiling"
+      },
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "overlaps"
+      ],
+      "absent_means": "unknown"
+    },
+    "certifications": {
+      "subject": "side_dependent",
+      "subject_note": "A fact for the supplier (the certifications held), a requirement for the buyer (every certification it needs).",
+      "type": "set",
+      "values": [
+        "iso_9001",
+        "iso_14001",
+        "iso_27001",
+        "iatf_16949"
+      ],
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "intersects"
+      ],
+      "absent_means": "unknown",
+      "description": "A requirement of every listed certification is asked one certification per claim; `intersects` tests whether any is held."
+    },
+    "principal_identity": {
+      "subject": "fact",
+      "type": "string",
+      "general_value_means": "approximate_knowledge",
+      "operators": [
+        "equals"
+      ],
+      "absent_means": "declined",
+      "identifying": true,
+      "retrieval": false,
+      "description": "Identifying, never retrievable, travels only under reveal_identity (specification Section 10.6)."
+    }
+  },
+  "qualification": {
+    "required_dimensions": [
+      "category",
+      "delivery_region",
+      "unit_price_eur_cents",
+      "lead_time_days"
+    ],
+    "joint_predicates": [
+      {
+        "name": "price_meets",
+        "over": [
+          "unit_price_eur_cents"
+        ],
+        "semantics": "There exists a unit price at or below the buyer's ceiling and at or above the supplier's floor. On the wire: each side asks `unit_price_eur_cents compatible_with <price>`, a price on the lattice; each responder answers whether it accepts that price. The predicate holds when both directions answered `compatible` to the same price.",
+        "computable_from": "private_evaluation",
+        "wire": {
+          "key": "unit_price_eur_cents",
+          "operator": "compatible_with",
+          "value": "point",
+          "satisfied_when": "both_directions"
+        }
+      }
+    ],
+    "opportunity_meaning": "A qualified Opportunity asserts that category, delivery region, unit price and lead time were each examined and found compatible, or conditionally compatible and then listed in open_conditions, and that price_meets held for at least one price answered in both directions. It asserts no volume commitment, no order and no identity."
+  },
+  "budget": {
+    "granularity": {
+      "unit_price_eur_cents": {
+        "edges": [
+          100,
+          150,
+          200,
+          250,
+          300,
+          400,
+          500,
+          700,
+          1000,
+          1500,
+          2000
+        ]
+      },
+      "annual_volume_units": {
+        "min_bucket_width": 10000
+      }
+    },
+    "domain": {
+      "annual_volume_units": {
+        "min": 0,
+        "max": 200000
+      }
+    },
+    "prior": "uniform",
+    "bits_per_attribute": {
+      "annual_volume_units": 3
+    },
+    "scope": "per_standing_interest"
+  },
+  "extensions": {
+    "intended_use": [
+      "gidp.profile.procurement:request_for_quotation"
+    ],
+    "operators": []
+  }
+}

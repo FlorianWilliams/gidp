@@ -504,14 +504,18 @@ def run(pairs: list[str], verbose: bool, only: str | None) -> int:
         return f"{runs.count('pass')}/{len(runs)}"
 
     corpus = {p.stem for p in paths if p.parent == SCENARIOS}
-    profile = {p.stem for p in paths if p.parent == PROFILE_SCENARIOS}
+    by_profile: dict[str, set[str]] = {}
+    for p in paths:
+        if p.parent == PROFILE_SCENARIOS:
+            profile_id = json.loads(p.read_text()).get("profile", "core")
+            by_profile.setdefault(profile_id.rsplit(".", 1)[-1], set()).add(p.stem)
     summary = {
         "pairs": pairs,
         "scenarios": len(paths),
         "runs_passed": {
             "corpus_0.1": tally(corpus - DRAFT_02),
             "corpus_0.2_draft": tally(corpus & DRAFT_02),
-            "profile": tally(profile),
+            **{name: tally(stems) for name, stems in sorted(by_profile.items())},
         },
         "failed_runs": failures,
     }
