@@ -78,6 +78,7 @@ def _build_agent(name: str, setup: dict[str, Any]) -> Agent:
         action="consider",
         conditions=dict(setup.get("conditions", {})),
         conditional_on=list(setup.get("conditional_on", [])),
+        taxonomies=dict(setup.get("hierarchies", {})),
     )
     authority = AuthoritySpec(
         levels={

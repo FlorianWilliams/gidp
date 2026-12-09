@@ -56,7 +56,7 @@ DEPENDENCY_KEYS = ("provides", "requires", "conditional_on", "excludes")
 
 
 def evaluate_claim(
-    standing_interest: StandingInterest, claim: Claim
+    standing_interest: StandingInterest, claim: Claim, accepted_set: bool = False
 ) -> LocalEvaluation:
     """Evaluate one claim against private values.
 
@@ -77,7 +77,7 @@ def evaluate_claim(
         return LocalEvaluation(None, claim.key, evaluation_only)
 
     taxonomy = standing_interest.interest.taxonomies.get(claim.key, {})
-    truth = _apply(claim.operator, value, claim.value, taxonomy)
+    truth = _apply(claim.operator, value, claim.value, taxonomy, accepted_set)
     return LocalEvaluation(truth, claim.key, evaluation_only)
 
 
@@ -137,6 +137,7 @@ def _apply(
     private: Any,
     asked: Any,
     taxonomy: dict[str, str] | None = None,
+    accepted_set: bool = False,
 ) -> bool | None:
     """Resolve one operator against one private value.
 
@@ -173,7 +174,11 @@ def _apply(
                 return True
             held = set(left)
             if any(_descends(value, held, taxonomy) for value in right):
-                return None
+                # A narrower value than one held. Under the cautious default
+                # the holder has not said which (unknown); where the profile
+                # types the general value as an accepted set, every narrower
+                # value is accepted (FORMAT.md, general_value_means; E-22).
+                return True if accepted_set else None
             return False
 
         if not all(isinstance(v, Hashable) for v in (*left, *right)):

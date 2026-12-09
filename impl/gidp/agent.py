@@ -360,7 +360,17 @@ class Agent:
                 "value": {"min": claim.value, "max": claim.value},
             })
             return evaluate_claim(interest, candidate), True
-        return evaluate_claim(interest, claim), False
+        return evaluate_claim(interest, claim, self._accepts_narrower(claim.key)), False
+
+    def _accepts_narrower(self, key: str) -> bool:
+        """Whether the session's profile types a general value of this
+        attribute as an accepted set (FORMAT.md; E-22)."""
+        assert self.session is not None
+        manifest = self.profiles.get(self.session.profile)
+        if not manifest:
+            return False
+        spec = manifest.get("attributes", {}).get(key, {})
+        return bool(spec.get("general_value_means") == "accepted_set")
 
     def _held(self, interest: StandingInterest, key: str) -> StandingInterest:
         """The interest as the evaluator reads it under the session's

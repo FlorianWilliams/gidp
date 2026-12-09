@@ -398,6 +398,18 @@ MUTATIONS = (
         "SESSION_MINUTES = 15",
     ),
     Mutation(
+        "a narrower value is compatible where the profile types an accepted set (14.2, 21, E-22)",
+        "gidp/evaluation.py",
+        "                return True if accepted_set else None",
+        "                return None",
+    ),
+    Mutation(
+        "the responder reads general_value_means from the manifest (21, E-22)",
+        "gidp/agent.py",
+        '        return bool(spec.get("general_value_means") == "accepted_set")',
+        "        return False",
+    ),
+    Mutation(
         "a floor is answered as the set its holder accepts (21, E-20)",
         "gidp/profile.py",
         '        return {"min": value}',

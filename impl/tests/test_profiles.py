@@ -23,7 +23,7 @@ from test_conformance import _interest  # noqa: E402
 
 from gidp.agent import Agent  # noqa: E402
 from gidp.objects import Claim, ConditionalInterest, DisclosurePolicy  # noqa: E402
-from gidp.profile import cell_edges  # noqa: E402
+from gidp.profile import cell_edges, shape_of  # noqa: E402
 from gidp.vocab import ClaimOperator, SessionStatus  # noqa: E402
 from tools.validate_profile import validate_manifest  # noqa: E402
 
@@ -149,6 +149,30 @@ SAMPLE_VALUES = {
         "timing": ["within_6_months", "exploratory"],
         "equity_pct": {"min": 2, "max": 7},
     },
+    "gidp.profile.recruiting": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "location": ["france"],
+        "work_mode": ["hybrid"],
+    },
+    "gidp.profile.procurement": {
+        "category": ["electronics"],
+        "delivery_region": ["france"],
+    },
+}
+
+#: Values that differ by side, for an attribute whose shape depends on the
+#: holder's role (E-20): one sample cannot be both a floor and a ceiling
+#: that a single candidate satisfies without being either side's value.
+ROLE_VALUES = {
+    "gidp.profile.recruiting": {
+        "candidate": {"salary_eur": 70000},
+        "employer": {"salary_eur": 100000},
+    },
+    "gidp.profile.procurement": {
+        "buyer": {"unit_price_eur_cents": 500, "lead_time_days": 30},
+        "supplier": {"unit_price_eur_cents": 300, "lead_time_days": 21},
+    },
 }
 
 PROBE_CLAIMS = {
@@ -163,6 +187,16 @@ PROBE_CLAIMS = {
         ("sector", "intersects", ["b2b_software", "fintech"]),
         ("company_arr_eur", "overlaps", {"min": 20000000, "max": 59999999}),
         ("location", "intersects", ["paris"]),
+    ],
+    "gidp.profile.recruiting": [
+        ("role_family", "equals", "software_engineering"),
+        ("seniority", "intersects", ["senior", "staff"]),
+        ("location", "intersects", ["france"]),
+    ],
+    "gidp.profile.procurement": [
+        ("category", "intersects", ["electronics"]),
+        ("delivery_region", "intersects", ["france"]),
+        ("lead_time_days", "overlaps", {"min": 0, "max": 29}),
     ],
 }
 
@@ -203,6 +237,8 @@ def _agent_from_manifest(name: str, manifest: dict) -> Agent:
 PREDICATE_CANDIDATES = {
     "gidp.profile.co-investment": 250000,
     "gidp.profile.executive-succession": 5,
+    "gidp.profile.recruiting": 85000,
+    "gidp.profile.procurement": 400,
 }
 
 
@@ -222,6 +258,10 @@ def _manifest_session(manifest: dict) -> tuple[Agent, Agent]:
     roles = manifest["profile"].get("roles", [])
     if roles:
         a.profile_roles[profile_id], b.profile_roles[profile_id] = roles[0], roles[1]
+        for agent, role in ((a, roles[0]), (b, roles[1])):
+            agent.standing_interest.interest.conditions.update(
+                ROLE_VALUES.get(profile_id, {}).get(role, {})
+            )
     # The profile is declared on the wire and confirmed by the responder
     # (Sections 14.1, 21); each side puts its rules in force (E-17).
     a.confirm_accept(
@@ -309,11 +349,16 @@ def test_a_candidate_one_side_refuses_does_not_satisfy_the_predicate(path):
     for key, operator, value in PROBE_CLAIMS[profile_id]:
         _exchange(a, b, Claim(key=key, operator=OPERATORS[operator], value=value))
     wire = manifest["qualification"]["joint_predicates"][0]["wire"]
-    outside = min(
-        edge
-        for edge in cell_edges(manifest, wire["key"])
-        if edge > SAMPLE_VALUES[profile_id][wire["key"]]["max"]
-    )
+    held = a.standing_interest.interest.conditions[wire["key"]]
+    edges = cell_edges(manifest, wire["key"])
+    roles = manifest["profile"].get("roles", [])
+    shape = shape_of(manifest, wire["key"], roles[0] if roles else None)
+    if shape == "band":
+        outside = min(edge for edge in edges if edge > held["max"])
+    elif shape == "floor":
+        outside = max(edge for edge in edges if edge < held)
+    else:
+        outside = min(edge for edge in edges if edge > held)
     response = _exchange(b, a, Claim(key=wire["key"],
                                      operator=ClaimOperator(wire["operator"]),
                                      value=outside))
@@ -462,3 +507,52 @@ def test_a_shape_per_role_needs_the_roles():
     broken = _co()
     broken["profile"].pop("roles")
     _expect_finding(broken, "needs profile.roles")
+
+
+_TREE = {"paris": "france", "lyon": "france", "france": "europe",
+         "berlin": "dach", "dach": "europe"}
+_NODES = sorted({*_TREE, *_TREE.values()})
+
+
+def _ancestors(value: str) -> set[str]:
+    found = set()
+    while value in _TREE:
+        value = _TREE[value]
+        found.add(value)
+    return found
+
+
+@pytest.mark.parametrize("meaning", ["accepted_set", "approximate_knowledge"])
+def test_a_general_value_is_answered_as_the_manifest_types_it(meaning):
+    """Section 14.2 and FORMAT.md, `general_value_means` (E-22).
+
+    Property: for every held value and every asked value of a five-edge
+    hierarchy, a responder answers `compatible` when the asked value is the
+    held one or above it; when it lies below, `compatible` under
+    `accepted_set` and `unknown` under `approximate_knowledge`; and
+    `incompatible` otherwise. Oracle: the tree walked here, without the
+    library.
+    """
+    from gidp.vocab import ClaimResult
+
+    manifest = copy.deepcopy(
+        json.loads((PROFILES / "executive-succession-0.1.profile.json").read_text())
+    )
+    manifest["attributes"]["location"]["general_value_means"] = meaning
+    for held in _NODES:
+        for asked in _NODES:
+            a, b = _manifest_session(manifest)
+            a.standing_interest.interest.conditions.pop("location", None)
+            b.standing_interest.interest.conditions["location"] = [held]
+            b.standing_interest.interest.taxonomies["location"] = dict(_TREE)
+            request = a.ask([Claim(key="location", operator=ClaimOperator.INTERSECTS,
+                                   value=[asked])])
+            result = b.handle_compatibility_request(request).results[0].result
+            if asked == held or asked in _ancestors(held):
+                expected = ClaimResult.COMPATIBLE
+            elif held in _ancestors(asked):
+                expected = (ClaimResult.COMPATIBLE if meaning == "accepted_set"
+                            else ClaimResult.UNKNOWN)
+            else:
+                expected = ClaimResult.INCOMPATIBLE
+            assert result is expected, (meaning, held, asked, result)
