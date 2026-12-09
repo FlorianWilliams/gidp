@@ -19,7 +19,7 @@ the first independent implementation, after the freeze. E-01, E-02 and E-09
 were corrected in the 0.1 reference implementation and its exported schemas;
 the other E-items concern the corpus, the profile format and the gaps recorded
 for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
-by reviews of the published releases. E-13 to E-19 were found on 9
+by reviews of the published releases. E-13 to E-20 were found on 9
 December 2026 by running the two implementations against each other, and
 are recorded at the end of this file. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
@@ -1403,7 +1403,7 @@ measure the reduction of a hypothesis space chosen for each experiment,
 not economic risk or re-identification; and the second implementation has
 not been run against this one.
 
-## E-13 to E-19 — the two implementations on one wire (9 December 2026)
+## E-13 to E-20 — the two implementations on one wire (9 December 2026)
 
 The clean-room TypeScript implementation (E-01 to E-12) is published in
 `impl-ts/`, with an interpreter for the corpus and its expectations. The
@@ -1417,8 +1417,8 @@ unchanged. First run, on the
 seventeen corpus scenarios: 61 of 68 pairings passed. After E-13 to E-15
 and E-17, and with the adapter duties listed in `interop/peers.py`: 59 of
 60 on the 0.1 scenarios, 5 of 8 on the two scenarios of the 0.2 draft,
-and 12 of 12 on three co-investment scenarios played under the profile.
-Classified as in E-01 to E-12.
+and 12 of 12 on three co-investment scenarios played under the profile;
+after E-18, 16 of 16 on four. Classified as in E-01 to E-12.
 
 **E-13 — reference. Both sides could send the same `request_id`.**
 Section 14 requires a `request_id` unique within the session. Each Agent
@@ -1484,6 +1484,34 @@ not compared. Also seen there: the TypeScript engine coarsens every
 joint predicate (`profiles/FORMAT.md`, written after it); its peer is
 deployed with coarsening off under such a profile, as its own demo is.
 
+Measured once the reference applied the budget: three bits over a hundred
+equal cells refuse the joint predicate itself for a ticket range near the
+bottom of the domain, about 3.7 bits for a `compatible`, and a declined
+result blocks qualification. The format let a manifest declare a budget
+that its own qualification path cannot fit. Corrected on this branch, with
+the reasoning in `spec/drafts/disclosure-controls-0.2.md`: a manifest may
+declare cell edges (the co-investment manifest now uses edges that widen
+with the amounts); the hypothesis space follows the declared type (every
+band of cells for a `range`, the cells otherwise); the validator rejects a
+manifest under which any candidate of a joint predicate costs more than the
+budget from a fresh ledger (the previous co-investment manifest fails, on
+12 of its 100 candidates, and so did the executive-succession manifest's
+`equity_pct`, on 2 of 25, now on declared edges as well). The reference
+applies the budget, one ledger per profile and Standing Interest, with the
+manifest's model and its own answer function. Property test: every
+sequence of up to three questions from five, each asked in a new session
+by a new counterparty, against every one of the 45 ranges, checked by
+interval arithmetic that the answers never narrow the ranges consistent
+with them below the prior over 2^3, and that a refusal is the same for
+every range with the same history; it fails on the previous reference at
+3.49 bits. Three mutations. The interop harness hands the TypeScript peer
+the model the manifest declares, and a fourth profile scenario spends the
+budget: both implementations decline the same question (16 of 16
+pairings). The ledger is held in memory; persisting and sharing it across
+restarts and replicas (Section 24.3) is left to a deployment. A
+Principal's own lower budget, which the draft proposes, is not
+implemented.
+
 **E-19 — reference. Nothing took the `incompatible` transition.**
 Section 17.2 closes the session when `session_status` reaches
 `incompatible`, from any stage, and either Agent sends the SessionClose.
@@ -1496,3 +1524,15 @@ measurement harness use to ask many questions in a row, so the duty stays
 with the caller for now: `interop/peers.py` takes it. Whether the library
 should take it, and how the harness would then probe, is recorded for 0.2
 in `spec/drafts/session-model-0.2.md`.
+
+**E-20 — profile. What `overlaps` means on a scalar requirement.**
+`lead_commitment_eur` is a `money` attribute with `subject: requirement`:
+the follower's floor for the round's committed lead. The TypeScript engine
+reads a private scalar there as a floor, `[value, infinity)`, in code
+specific to this profile (its evaluator); the reference reads any private
+scalar as a point. The two give different answers to a band that lies
+above the floor, and under a budget they partition the hypothesis space
+differently. The profile scenarios ask only bands that start at the bottom
+of the domain, where both readings agree. Not resolved: the format should
+say how a requirement is held and what `overlaps` tests on it, without
+code specific to a profile.

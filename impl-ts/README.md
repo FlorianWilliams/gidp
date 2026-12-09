@@ -19,7 +19,7 @@ once. The journal is [`DECISIONS.md`](DECISIONS.md). It declares two
 exceptions to the rule of recording before coding (D15, R03).
 
 What happened next is in `impl/SPEC-ISSUES.md`: E-01 to E-12 for what the
-evaluation found in October, E-13 to E-19 for what running the two
+evaluation found in October, E-13 to E-20 for what running the two
 implementations against each other found in December 2026.
 
 **Changed since, by a language model, and declared here:**
@@ -68,7 +68,7 @@ To run the two implementations against each other, see `../interop/`.
 | Corpus, 0.1 scenarios (`npm run corpus`) | 15 of 15 |
 | Corpus, scenarios of the 0.2 session-model draft | 1 of 2: scenario 14 uses the 0.2 supersession of an expired claim, which this 0.1 engine refuses |
 | Blind run, October 2026, compared afterwards with the full corpus | 77 of 80 expected outcomes, 79 after journalled corrections; the misses were corpus defects |
-| Against the reference over JSON (`../interop/`) | see `impl/SPEC-ISSUES.md`, E-13 to E-19 |
+| Against the reference over JSON (`../interop/`) | see `impl/SPEC-ISSUES.md`, E-13 to E-20 |
 
 ## Layout
 

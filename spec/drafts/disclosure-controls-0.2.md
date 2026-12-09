@@ -268,5 +268,11 @@ On `master` (implementation 0.1.2) and on this branch: the lattice admits
 whole-cell `overlaps` bands only and raises on non-integer values; the
 budget substitutes candidates where the evaluator reads them, dependency
 primitives included; `baselines/frontier.py` calls the shipped lattice.
-Not yet implemented: total domains, enumerated domains, points for `range`
-attributes under a lattice, and the two conformance scenarios.
+On this branch since E-18: a profile's budget is applied, over the
+hypothesis space the manifest declares (declared edges or a width; bands
+of cells for a `range`), one ledger per profile and Standing Interest held
+in memory, and the validator checks that every candidate of a joint
+predicate fits the budget. Not yet implemented: total domains, enumerated
+domains, points for `range` attributes under a lattice, a lattice over
+declared edges, a Principal's lower budget, a ledger that survives restarts
+and replicas, and the two conformance scenarios.

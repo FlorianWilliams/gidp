@@ -68,8 +68,8 @@ only, each object validated against the exported schemas. The harness, the
 adapter around the reference and the TypeScript peer were written by a
 language model; the TypeScript engine was not changed.
 
-- 59 of 60 pairings passed on the 0.1 scenarios, and 12 of 12 under the
-  profile. The remaining failure is a gap in the specification: a Handoff
+- 59 of 60 pairings passed on the 0.1 scenarios, and 16 of 16 under the
+  profile, one scenario spending its budget. The remaining failure is a gap in the specification: a Handoff
   has no way to mark an authority level as unevidenced, and the two
   implementations treat an unevidenced `authorized_scope` differently.
 - The first run found two defects in this reference implementation
@@ -77,12 +77,14 @@ language model; the TypeScript engine was not changed.
   declare a profile on the wire), both corrected; two scenarios whose
   expectations depended on delivery order or on how qualification is
   triggered, both repaired; a profile budget enforced by one implementation
-  only; and an `incompatible` transition the reference leaves to its
-  caller. Details: `impl/SPEC-ISSUES.md`, E-13 to E-19.
+  only, which the profile format could not let both enforce, corrected in
+  the format and the reference; a profile whose meaning on a scalar
+  requirement is left to code; and an `incompatible` transition the reference leaves to its
+  caller. Details: `impl/SPEC-ISSUES.md`, E-13 to E-20.
 
 What this does not show: that the specification is complete, that the
-budgets of Section 24.3 agree between implementations (budget exhaustion
-was not compared), or that a model-written implementation substitutes for
+budgets of Section 24.3 agree between implementations beyond the one
+exhaustion scenario played, or that a model-written implementation substitutes for
 a human one. The second implementation and every review so far come from
 language models. The next step is the same test with an implementation
 written by a person.
