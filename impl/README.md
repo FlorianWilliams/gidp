@@ -48,7 +48,7 @@ pip install -e ".[dev]"
 Then, in order of what each one tells you:
 
 ```
-pytest -q                          # 288 passed
+pytest -q                          # 298 passed
 ruff check .                       # All checks passed!
 mypy gidp                          # Success
 python tools/mutation_check.py     # All 52 mutations were caught.
