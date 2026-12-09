@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from itertools import count
 from typing import Any
+from uuid import uuid4
 
 from .auditing import DisclosureAudit
 from .evaluation import LocalEvaluation, choose_result, evaluate_claim
@@ -153,7 +154,9 @@ class Agent:
     # -- helpers -----------------------------------------------------------
 
     def _rid(self) -> str:
-        return f"r-{next(self._ids)}"
+        # Section 14: unique within the session, whichever side sends. A
+        # per-Agent counter alone repeats the peer's identifiers (E-13).
+        return f"r-{uuid4().hex[:16]}-{next(self._ids)}"
 
     def _log(self, event: str, detail: str) -> None:
         self.audit.append(AuditEntry(event, detail))
