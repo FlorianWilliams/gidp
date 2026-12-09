@@ -21,12 +21,12 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from jsonschema import Draft202012Validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from peers import ROOT, make  # noqa: E402
+from peers import ROOT, make
 
 SCENARIOS = ROOT / "conformance" / "scenarios"
 PROFILE_SCENARIOS = Path(__file__).resolve().parent / "scenarios"
@@ -122,7 +122,7 @@ class Run:
                 continue
             self.call(receiver, {"op": "receive", "message": message, "hold": hold})
 
-    RESPONSE_TYPE = {
+    RESPONSE_TYPE: ClassVar[dict[str, str]] = {
         "CompatibilityRequest": "CompatibilityResponse",
         "DisclosureRequest": "DisclosureResponse",
         "ConsentRequest": "ConsentResponse",
@@ -220,7 +220,7 @@ class Run:
             self.check(n, "ask emitted", "emitted", reply.get("refused"), False)
             return
         rid = reply["request_id"]
-        sender, message = self.withheld.pop(rid)
+        _sender, message = self.withheld.pop(rid)
         self.call(receiver, {"op": "receive", "message": message, "hold": hold})
         if hold:
             self.last_held_ask = (asker, rid)
@@ -272,7 +272,7 @@ class Run:
         if spec.get("undelivered"):
             self.last_disclosure = (asker, rid, True)
             return
-        sender, message = self.withheld.pop(rid)
+        _sender, message = self.withheld.pop(rid)
         self.call(
             receiver,
             {"op": "receive", "message": message, "hold": bool(spec.get("hold"))},
@@ -294,7 +294,7 @@ class Run:
         asker, rid, undelivered = self.last_disclosure
         receiver = "B" if asker == "A" else "A"
         if undelivered:
-            sender, message = self.withheld.pop(rid)
+            _sender, message = self.withheld.pop(rid)
             self.call(receiver, {"op": "receive", "message": message})
         else:
             self.call(receiver, {"op": "release", "request_id": rid})

@@ -41,7 +41,6 @@ sys.path.insert(0, str(ROOT / "impl"))
 sys.path.insert(0, str(ROOT / "impl" / "tests"))
 
 from corpus_runner import _authority_value, _build_agent  # noqa: E402
-
 from gidp.objects import (  # noqa: E402
     Claim,
     CompatibilityRequest,
