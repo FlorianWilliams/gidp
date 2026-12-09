@@ -1,6 +1,6 @@
 {
   "scenario": "expired-question-blocks",
-  "notes": "The decided 0.2 deadline semantics (draft revision 3). A question held for a PROBE approval (Section 16.3) and never answered expires: the wait ends without closing the session, but the proposition remains unresolved on BOTH sides and blocks qualification: expiring an awkward question must not make a session qualifiable. Recovery in the same session: its own sender supersedes the expired claim (this is the one extension 0.2 makes to supersession; superseding an incompatible result remains forbidden).",
+  "notes": "The decided 0.2 deadline semantics (draft revision 3). A question held for a PROBE approval (Section 16.3) and never answered expires: the wait ends without closing the session, but the proposition remains unresolved on BOTH sides and blocks qualification: expiring an awkward question must not make a session qualifiable. Recovery in the same session: its own sender supersedes the expired claim (this is the one extension 0.2 makes to supersession; superseding an incompatible result remains forbidden). B requires both dimensions, so the first answer cannot qualify the session before the held question is asked: an implementation that qualifies on its own after every event would otherwise qualify on c1 (E-15).",
   "spec": [
     "14",
     "14.2",
@@ -41,7 +41,11 @@
         "PROBE": "approval_required",
         "DISCLOSE": true,
         "INTRODUCE": true
-      }
+      },
+      "required_dimensions": [
+        "domain",
+        "open_attribute"
+      ]
     }
   },
   "steps": [

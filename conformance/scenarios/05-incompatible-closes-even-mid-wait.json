@@ -1,6 +1,6 @@
 {
   "scenario": "incompatible-closes-even-mid-wait",
-  "notes": "An incompatible is a known contradiction of the session's candidate and is never held back: recorded while a disclosure is pending, it is reported at once (17.2, narrowed rule of S-50).",
+  "notes": "An incompatible is a known contradiction of the session's candidate and is never held back: recorded while a disclosure is pending, it is reported at once (17.2, narrowed rule of S-50). The report is asserted on the wire: once the session is closed for incompatibility, Section 15.2 maps both `incompatible` and `closed` to CLOSED, and a side that has received its peer's SessionClose may report either (E-14).",
   "spec": [
     "15.2",
     "17.2"
@@ -84,13 +84,8 @@
           "claim_id": "c1",
           "result": "incompatible"
         }
-      ]
-    },
-    {
-      "status": {
-        "role": "A",
-        "expect": "incompatible"
-      }
+      ],
+      "expect_status": "incompatible"
     }
   ]
 }
