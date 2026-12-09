@@ -10,9 +10,11 @@ testable by code and is left out on purpose.
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
@@ -336,7 +338,24 @@ def test_criterion_7_truthfulness_bounds():
         assert_truthful(evaluation, ClaimResult.COMPATIBLE)
 
 
-def test_criterion_7_evaluation_only_values_are_never_returned():
+def _values_only(node):
+    """The response without its identifiers and timestamps: what remains is
+    what the responder said."""
+    if isinstance(node, dict):
+        return {
+            k: _values_only(v)
+            for k, v in node.items()
+            if k != "expires_at" and not k.endswith(("_id", "_ref"))
+        }
+    if isinstance(node, list):
+        return [_values_only(v) for v in node]
+    return node
+
+
+def test_criterion_7_evaluation_only_values_are_never_returned(monkeypatch):
+    # Identifiers carry a random part (E-13); make it contain the private
+    # value's digits, so that only what the responder said is tested.
+    monkeypatch.setattr("gidp.agent.uuid4", lambda: UUID("80" * 16))
     a, b = _pair()
     request = a.ask(
         [
@@ -348,10 +367,10 @@ def test_criterion_7_evaluation_only_values_are_never_returned():
         ]
     )
     response = b.handle_compatibility_request(request)
-    # Serialise everything except the timestamp: an `expires_at` whose
-    # microseconds happen to contain "80" is not a disclosure, and asserting
-    # over it made this test fail by clock. (Seen twice before being found.)
-    serialised = response.model_dump_json(exclude={"expires_at"})
+    # Serialise what was said, not the timestamp or the identifiers: an
+    # `expires_at` whose microseconds contain "80" made this test fail by
+    # clock, and so did a random request identifier after E-13.
+    serialised = json.dumps(_values_only(response.model_dump(mode="json")))
     assert "80" not in serialised
     assert response.results[0].result is ClaimResult.CONDITIONALLY_COMPATIBLE
 
