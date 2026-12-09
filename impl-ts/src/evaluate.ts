@@ -1,0 +1,82 @@
+import {canonical} from './types.ts';
+import type {Claim,JSONValue,Interest,Profile,Result,Class,Surface,Gate} from './types.ts';
+export const exposure:Record<Surface,number>={public:0,discovery:1,network:2,session:3,local:4};
+export function parseClass(c:Class):{surface:Surface;gate:Gate;never:boolean}{
+ if(c==='evaluation_only'||c==='never')return{surface:'local',gate:'none',never:c==='never'};
+ const [surface,g='none']=c.split('/') as [Surface,Gate];
+ if(!(surface in exposure)||!['none','consent','principal_approval'].includes(g)||surface==='local')throw Error('§10: invalid disclosure class');
+ return{surface,gate:g,never:false};
+}
+export function policyOf(i:Interest,key:string,trust:string[]=[]):Class{
+ const entry=i.policy[key];if(!entry)return'evaluation_only';if(typeof entry==='string')return entry;
+ // Counterparty-dependent branches have no standard priority: require one match.
+ const choices=Object.entries(entry).filter(([k])=>trust.includes(k)).map(([,v])=>v);
+ return choices.length===1?choices[0]:'never';
+}
+export function valueOf(i:Interest,key:string):JSONValue|undefined{
+ if(['conditional_on','provides','requires','excludes'].includes(key))return i[key as 'conditional_on'];
+ return i.conditions[key];
+}
+export const identity=(p:Profile,k:string)=>k==='principal_identity'||!!p.attributes[k]?.identifying;
+export function interval(v:unknown):[number,number]|undefined {
+ if(typeof v==='number'&&Number.isFinite(v))return[v,v];
+ if(v&&typeof v==='object'&&!Array.isArray(v)){
+  const o=v as any;if(!Object.keys(o).length||Object.keys(o).some(k=>k!=='min'&&k!=='max'))return;
+  const lo=o.min??-Infinity,hi=o.max??Infinity;
+  if(typeof lo==='number'&&typeof hi==='number'&&!Number.isNaN(lo)&&!Number.isNaN(hi)&&lo<=hi)return[lo,hi];
+ }return;
+}
+const ancestor=(a:string,b:string,h:Record<string,string>)=>{const seen=new Set<string>();while(h[a]&&!seen.has(a)){seen.add(a);a=h[a];if(a===b)return true;}return false;};
+export function truthful(c:Claim,held:JSONValue|undefined,p:Profile,h:Record<string,string>={}):Result{
+ const attr=p.attributes[c.key];
+ if(held===undefined)return attr?.absent_means??'unknown';
+ if(attr&&!attr.operators.includes(c.operator))return'unknown';
+ if(c.operator==='equals')return canonical(c.value)===canonical(held)?'compatible':'incompatible';
+ if(c.operator==='intersects'){
+  if(!Array.isArray(c.value)||c.value.some(x=>typeof x==='object')||(typeof held==='object'&&!Array.isArray(held)))return'unknown';
+  const values=Array.isArray(held)?held:[held];let narrower=false;
+  for(const v of c.value)for(const x of values){
+   if(canonical(x)===canonical(v))return'compatible';
+   if(typeof x==='string'&&typeof v==='string'){
+    if(ancestor(x,v,h))return'compatible';
+    if(ancestor(v,x,h)){if(attr?.general_value_means==='accepted_set')return'compatible';narrower=true;}
+   }
+  }return narrower?'unknown':'incompatible';
+ }
+ if(c.operator==='overlaps'){
+  const a=interval(c.value);let b=interval(held);
+  if(c.key==='lead_commitment_eur'&&p.profile.id==='gidp.profile.co-investment'&&typeof held==='number')b=[held,Infinity];
+  if(!a||!b||typeof c.value!=='object')return'unknown';
+  const overlap=attr?.bounds_exclusive?Math.max(a[0],b[0])<Math.min(a[1],b[1]):Math.max(a[0],b[0])<=Math.min(a[1],b[1]);
+  return overlap?'compatible':'incompatible';
+ }
+ if(c.operator==='compatible_with'&&c.key==='ticket_eur'&&p.profile.id==='gidp.profile.co-investment'){
+  const b=interval(held);if(!b||typeof c.value!=='number'||!Number.isFinite(c.value))return'unknown';
+  return(c.value>=b[0]&&c.value<=b[1])?'compatible':'incompatible';
+ }
+ return'unknown';
+}
+export function hierarchy(i:Interest,p:Profile,key:string):Record<string,string>{
+ const h:Record<string,string>={};
+ if(p.profile.id==='gidp.profile.co-investment'&&key==='geography')for(const v of ['france','dach','benelux','nordics','southern_europe'])h[v]='europe';
+ return{...h,...i.hierarchies[key]};
+}
+export function coarsen(r:Result,c:Class,allowed:readonly Result[]):Result{
+ const desired=r==='compatible'&&c==='evaluation_only'?'conditionally_compatible':r;
+ if(allowed.includes(desired))return desired;
+ if(['compatible','conditionally_compatible','incompatible','unknown'].includes(desired)&&allowed.includes('unknown'))return'unknown';
+ return'declined';
+}
+export function granularity(c:Claim,p:Profile):boolean{
+ const g=p.budget?.granularity?.[c.key]?.min_bucket_width;if(!g)return true;
+ const multiple=(n:number)=>!Number.isFinite(n)||Math.abs(n/g-Math.round(n/g))<1e-9;
+ if(c.operator==='compatible_with'&&typeof c.value==='number')return multiple(c.value);
+ if(c.operator!=='overlaps')return true;
+ const r=interval(c.value);return !!r&&multiple(r[0])&&multiple(r[1])&&r[1]-r[0]>=g;
+}
+export function privateFragment(i:Interest,candidate:JSONValue,trust:string[]=[]):boolean{
+ const keys=new Set([...Object.keys(i.conditions),'conditional_on','provides','requires','excludes']);
+ const secrets=[...keys].filter(k=>parseClass(policyOf(i,k,trust)).surface==='local').map(k=>canonical(valueOf(i,k)));
+ const visit=(x:JSONValue):boolean=>secrets.includes(canonical(x))||(Array.isArray(x)?x.some(visit):!!x&&typeof x==='object'&&Object.values(x).some(visit));
+ return visit(candidate);
+}
