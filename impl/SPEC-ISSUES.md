@@ -8,7 +8,7 @@ carefully.
 Each entry states what the specification says, what a reader cannot determine
 from it, what this implementation decided, and whether GIDP 0.1 should change.
 
-**Status, 6 October 2026.** The file holds three series. S-01 to S-64 were
+**Status, 9 December 2026.** The file holds three series. S-01 to S-64 were
 found between 23 and 29 September 2026, S-01 to S-21 while writing this
 implementation and S-22 to S-64 by external review. The reviewers were large language models, each given the specification without its drafting history or the code; human review begins with publication. All were applied before
 the specification was frozen for publication, which is why they belong to 0.1
@@ -19,8 +19,9 @@ the first independent implementation, after the freeze. E-01, E-02 and E-09
 were corrected in the 0.1 reference implementation and its exported schemas;
 the other E-items concern the corpus, the profile format and the gaps recorded
 for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
-by reviews of the published releases and are recorded at the end of
-this file. The entries are kept because the record of
+by reviews of the published releases. E-13 to E-19 were found on 9
+December 2026 by running the two implementations against each other, and
+are recorded at the end of this file. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
 as written, and is worth more than a clean file.
 
@@ -1402,7 +1403,7 @@ measure the reduction of a hypothesis space chosen for each experiment,
 not economic risk or re-identification; and the second implementation has
 not been run against this one.
 
-## E-13 to E-16 — the two implementations on one wire (9 December 2026)
+## E-13 to E-19 — the two implementations on one wire (9 December 2026)
 
 The clean-room TypeScript implementation (E-01 to E-12) is published in
 `impl-ts/`, with an interpreter for the corpus and its expectations. The
@@ -1411,8 +1412,12 @@ processes, side A by one implementation and side B by the other, in the
 four pairings, carrying only JSON wire objects and validating each against
 `impl/schema/`. The corpus is the arbiter. The interpreter, the harness
 and the adapter around the reference (`interop/peers.py`) were written by
-a language model; the TypeScript engine is unchanged. First run: 61 of 68
-pairings passed. Classified as in E-01 to E-12.
+a language model; the TypeScript engine is unchanged. First run, on the
+seventeen corpus scenarios: 61 of 68 pairings passed. After E-13 to E-15
+and E-17, and with the adapter duties listed in `interop/peers.py`: 59 of
+60 on the 0.1 scenarios, 5 of 8 on the two scenarios of the 0.2 draft,
+and 12 of 12 on three co-investment scenarios played under the profile.
+Classified as in E-01 to E-12.
 
 **E-13 — reference. Both sides could send the same `request_id`.**
 Section 14 requires a `request_id` unique within the session. Each Agent
@@ -1456,3 +1461,36 @@ verify (its D13). Scenario 09 passes in each implementation alone and
 fails between them, with the reference as A. Not resolved in either
 implementation: 0.2 has to say how a level travels unevidenced, and
 whether a recipient that treats it as absent proceeds or refuses.
+
+**E-17 — reference. A profile could not be declared on the wire.** The
+reference wrote `profile: core` in every SessionOpen and SessionAccept and
+closed `unsupported` on any other value; its profile tests applied a
+manifest's rules inside a session that declared `core`. An Agent now holds
+the manifests it implements, declares one in SessionOpen, confirms it in
+SessionAccept, refuses an accept that names another (Section 14.1), and
+puts the profile's required dimensions and joint predicates in force on
+both sides. Tests and mutations added.
+
+**E-18 — reference and profile. A profile's budget is enforced by one
+implementation only.** The co-investment manifest budgets `ticket_eur`
+and `lead_commitment_eur`. The TypeScript implementation answers a
+budgeted claim only against a public, finite hypothesis model (its D07),
+and declines otherwise; the reference does not read the manifest's
+`budget` block at all. The profile scenarios declare a hypothesis model,
+and their claims stay within budget, so both answer; budget exhaustion is
+not compared. Also seen there: the TypeScript engine coarsens every
+`evaluation_only` answer by default (its D06), which can never satisfy a
+joint predicate (`profiles/FORMAT.md`, written after it); its peer is
+deployed with coarsening off under such a profile, as its own demo is.
+
+**E-19 — reference. Nothing took the `incompatible` transition.**
+Section 17.2 closes the session when `session_status` reaches
+`incompatible`, from any stage, and either Agent sends the SessionClose.
+`Session.fail_incompatible` models the transition; no caller in the
+repository invoked it, so two reference Agents stayed in PROBING after an
+`incompatible`. The mutation check cannot see a call that is missing
+(VERIFICATION.md, rule 8). Taking the transition inside `Agent` would
+close the sessions that the guarantee tests, the probing example and the
+measurement harness use to ask many questions in a row, so the duty stays
+with the caller for now: `interop/peers.py` takes it. Whether the library
+should take it, and how the harness would then probe, is open.
