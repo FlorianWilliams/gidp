@@ -84,6 +84,16 @@
       "title": "Authorized Scope",
       "type": "array"
     },
+    "evidence": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Authority"
+      },
+      "title": "Evidence",
+      "type": "object"
+    },
     "requires_principal_presence": {
       "default": true,
       "title": "Requires Principal Presence",

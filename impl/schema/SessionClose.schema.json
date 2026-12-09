@@ -1,5 +1,20 @@
 {
   "$defs": {
+    "Authority": {
+      "description": "Authority levels, least to most consequential (Section 16.1).",
+      "enum": [
+        "OBSERVE",
+        "SEARCH",
+        "PUBLISH_PROJECTION",
+        "PROBE",
+        "DISCLOSE",
+        "INTRODUCE",
+        "NEGOTIATE_NONBINDING",
+        "COMMIT"
+      ],
+      "title": "Authority",
+      "type": "string"
+    },
     "CloseReason": {
       "description": "SessionClose reasons (Section 14.8).",
       "enum": [
@@ -52,6 +67,13 @@
       ],
       "default": null,
       "title": "Request Ref"
+    },
+    "ignored_scope": {
+      "items": {
+        "$ref": "#/$defs/Authority"
+      },
+      "title": "Ignored Scope",
+      "type": "array"
     }
   },
   "required": [

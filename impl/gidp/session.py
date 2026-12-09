@@ -53,6 +53,7 @@ from .objects import (
 )
 from .vocab import (
     PROVISIONAL_DISCLOSURE_STATUSES,
+    Authority,
     ClaimResult,
     CloseReason,
     ConsentAction,
@@ -160,6 +161,9 @@ class Session:
     #: Section 15.2: dimensions the session's profile requires to have been
     #: examined before qualification. The core profile requires none.
     required_dimensions: set[str] = field(default_factory=set)
+    #: The authority levels of a received Handoff that the recipient
+    #: verified, the only ones it carries into the target (E-16).
+    handoff_scope: list[Authority] = field(default_factory=list)
     #: The profile's joint predicates (FORMAT.md); each enters the entry
     #: conditions like a required dimension, but asks more of it.
     joint_predicates: list[JointPredicate] = field(default_factory=list)

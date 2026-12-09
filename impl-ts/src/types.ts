@@ -28,8 +28,8 @@ export interface Disclosure extends Base {type:'DisclosureResponse';request_ref:
 export interface Consent extends Base {type:'ConsentRequest';request_id:string;action:ConsentAction;scope:string[];reciprocal:boolean;binding_commitment:false}
 export interface Decision extends Base {type:'ConsentResponse';request_ref:string;status:'granted'|'declined'|'pending_principal_approval';granted_scope:string[]}
 export interface Opportunity extends Base {type:'Opportunity';structure:string;evaluated_dimensions:number;compatible_dimensions:number;open_conditions:string[];contingent_on:string[];identity_status:Record<'initiator'|'responder',IdentityStatus>}
-export interface Handoff extends Base {type:'Handoff';target:{kind:'human'|'workflow'|'protocol';protocol_ref?:string};authorized_scope:Level[];requires_principal_presence:boolean;contingent_on:string[]}
-export interface Close extends Base {type:'SessionClose';reason:CloseReason;request_ref?:string}
+export interface Handoff extends Base {type:'Handoff';target:{kind:'human'|'workflow'|'protocol';protocol_ref?:string};authorized_scope:Level[];evidence?:Partial<Record<Level,string>>;requires_principal_presence:boolean;contingent_on:string[]}
+export interface Close extends Base {type:'SessionClose';reason:CloseReason;request_ref?:string;ignored_scope?:Level[]}
 export type Request = Open|Ask|Disclose|Consent;
 export type Response = Accept|Answer|Disclosure|Decision;
 export type Wire = Request|Response|Opportunity|Handoff|Close;

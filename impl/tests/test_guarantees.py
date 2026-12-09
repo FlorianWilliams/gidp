@@ -512,3 +512,89 @@ def test_a_shape_that_depends_on_the_role_raises_without_one():
     manifest = _shaped_manifest({"follower": "floor", "round": "point"})
     with pytest.raises(ProfileRoleError):
         _lead_answer(manifest, None, 1000000, (0, 2499999))
+
+
+# -- E-16: an unevidenced authority level in a Handoff --------------------
+
+#: The levels a Handoff may carry (Section 14.7 excludes COMMIT).
+_HANDOFF_LEVELS = [level for level in Authority if level is not Authority.COMMIT]
+#: Per level: not carried; carried without evidence; carried with evidence
+#: the recipient rejects; carried with evidence the recipient accepts.
+_LEVEL_STATES = ("absent", "unevidenced", "rejected", "verified")
+
+
+@pytest.mark.parametrize("first", _LEVEL_STATES)
+def test_an_unevidenced_level_is_treated_as_absent_and_signalled(first):
+    """Section 16.2, as the 0.2 draft states it (E-16).
+
+    Property: for every assignment of the four states to the five levels,
+    the recipient keeps the Handoff (it does not close `unsupported`), the
+    scope it puts in force is exactly the verified levels, and when any
+    carried level is not verified it closes the handed-off session with
+    reason `completed` and lists exactly those levels. Oracle: the
+    assignment itself, read level by level.
+    """
+    from itertools import product
+
+    from test_conformance import _pair, _soon
+
+    from gidp.objects import Handoff, HandoffTarget, SessionClose
+    from gidp.session import ProtocolError
+    from gidp.vocab import CloseReason, HandoffKind, SessionState
+
+    rest = len(_HANDOFF_LEVELS) - 1
+    for tail in product(_LEVEL_STATES, repeat=rest):
+        states = dict(zip(_HANDOFF_LEVELS, (first, *tail), strict=True))
+        scope = [lv for lv, st in states.items() if st != "absent"]
+        evidence = {
+            lv: f"mandate:{st}:{lv.value}"
+            for lv, st in states.items()
+            if st in ("rejected", "verified")
+        }
+        expected_in_force = {lv for lv, st in states.items() if st == "verified"}
+        expected_ignored = {
+            lv for lv, st in states.items() if st in ("unevidenced", "rejected")
+        }
+
+        a, b = _pair()
+        b.session.results["domain"] = ClaimResult.COMPATIBLE
+        b.session.qualify()
+        b.evidence_verifier = lambda level, ref: ref.startswith("mandate:verified:")
+        message = Handoff(
+            session_id=b.session.session_id,
+            target=HandoffTarget(kind=HandoffKind.PROTOCOL, protocol_ref="urn:x"),
+            authorized_scope=scope,
+            evidence=evidence,
+            expires_at=_soon(),
+        )
+        try:
+            signal = b.receive_handoff(message)
+        except ProtocolError as refused:  # pragma: no cover - the defect
+            raise AssertionError((states, f"refused: {refused}")) from None
+        assert set(b.session.handoff_scope) == expected_in_force, states
+        if expected_ignored:
+            assert isinstance(signal, SessionClose), states
+            assert signal.reason is CloseReason.COMPLETED, states
+            assert set(signal.ignored_scope) == expected_ignored, states
+            assert b.session.state is SessionState.CLOSED, states
+        else:
+            assert signal is None, states
+            assert b.session.state is SessionState.HANDED_OFF, states
+
+
+@pytest.mark.parametrize("ref", [None, "mandate:1"])
+def test_a_handoff_carries_the_emitters_evidence_for_each_level(ref):
+    """Section 16.2: a level with an artefact travels with its reference;
+    one without travels unevidenced, with no entry (E-16)."""
+    from test_conformance import _grant_handoff, _pair
+
+    a, b = _pair()
+    a.standing_interest.authority.evidence_ref = ref
+    for side in (a, b):
+        side.session.results["domain"] = ClaimResult.COMPATIBLE
+        side.session.qualify()
+    _grant_handoff(a, b, "urn:x")
+    message = a.handoff("urn:x")
+    assert message.authorized_scope == [Authority.NEGOTIATE_NONBINDING]
+    expected = {Authority.NEGOTIATE_NONBINDING: ref} if ref else {}
+    assert message.evidence == expected

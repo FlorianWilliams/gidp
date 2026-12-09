@@ -429,8 +429,29 @@ class Run:
         )
         if spec.get("expect_recipient_error"):
             self.check(n, "recipient refuses the Handoff", True, recipient_closed)
-        else:
-            self.check(n, "recipient accepts the Handoff", False, recipient_closed)
+            return
+        self.check(n, "recipient accepts the Handoff", False, recipient_closed)
+        # 0.2 draft (E-16): a carried level without evidence is treated as
+        # absent and reported in the recipient's close.
+        handoff = next(
+            (m for s, m in self.transcript[before:] if s == emitter and m["type"] == "Handoff"),
+            None,
+        )
+        if handoff is None:
+            return
+        unevidenced = sorted(
+            set(handoff.get("authorized_scope", [])) - set(handoff.get("evidence", {}))
+        )
+        if unevidenced:
+            reported = next(
+                (
+                    sorted(m.get("ignored_scope", []))
+                    for s, m in self.transcript[before:]
+                    if s == recipient and m["type"] == "SessionClose"
+                ),
+                None,
+            )
+            self.check(n, "unevidenced levels reported", unevidenced, reported)
 
     def close(self) -> None:
         for peer in self.peers.values():

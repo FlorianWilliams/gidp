@@ -462,6 +462,10 @@ class Handoff(SessionScoped):
     type: Literal["Handoff"] = "Handoff"
     target: HandoffTarget
     authorized_scope: list[Authority] = Field(default_factory=list)
+    #: 0.2 draft (E-16): a delegation reference per carried level, opaque
+    #: and binding-specific (Section 20). A carried level with no entry is
+    #: unevidenced (Section 16.2).
+    evidence: dict[Authority, str] = Field(default_factory=dict)
     requires_principal_presence: bool = True
     #: Section 14.6 requires a Handoff to carry the contingency forward;
     #: the same Disclosure Policy rule applies as to the Opportunity (S-23).
@@ -473,6 +477,8 @@ class Handoff(SessionScoped):
             raise ValueError(
                 "authorized_scope never includes COMMIT in GIDP 0.1 (Section 14.7)"
             )
+        if not set(self.evidence) <= set(self.authorized_scope):
+            raise ValueError("evidence names a level authorized_scope does not carry")
         return self
 
 
@@ -482,6 +488,15 @@ class SessionClose(SessionScoped):
     type: Literal["SessionClose"] = "SessionClose"
     reason: CloseReason
     request_ref: str | None = None
+    #: 0.2 draft (E-16): the levels of a Handoff the recipient treated as
+    #: absent, sent with reason `completed` after the Handoff.
+    ignored_scope: list[Authority] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ignored_after_handoff(self) -> SessionClose:
+        if self.ignored_scope and self.reason is not CloseReason.COMPLETED:
+            raise ValueError("ignored_scope is sent with reason 'completed' only")
+        return self
 
 
 REQUEST_TYPES = (SessionOpen, CompatibilityRequest, DisclosureRequest, ConsentRequest)

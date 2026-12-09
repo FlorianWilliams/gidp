@@ -374,6 +374,24 @@ MUTATIONS = (
         "            pass",
     ),
     Mutation(
+        "a carried level counts only if its evidence verifies (16.2, E-16)",
+        "gidp/agent.py",
+        "            if ref is not None and verify is not None and verify(level, ref):",
+        "            if ref is not None:",
+    ),
+    Mutation(
+        "the recipient reports the levels it treated as absent (16.2, E-16)",
+        "gidp/agent.py",
+        "        if not ignored:\n            return None",
+        "        if True:\n            return None",
+    ),
+    Mutation(
+        "a Handoff carries the emitter's evidence reference (16.2, E-16)",
+        "gidp/agent.py",
+        "            evidence={level: ref for level in scope} if ref else {},",
+        "            evidence={},",
+    ),
+    Mutation(
         "a floor is answered as the set its holder accepts (21, E-20)",
         "gidp/profile.py",
         '        return {"min": value}',

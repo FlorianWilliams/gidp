@@ -82,6 +82,20 @@ test('§17.2 pending wait blocks qualification and refresh needs a response',()=
 test('§17.2 incompatible during wait closes immediately',()=>{
  const {A,bus,id}=pair({}, {conditions:{x:'no'},policy:{x:'session'}});bus.configureNext('A','DisclosureRequest',{hold:true});A.requestDisclosure(id,'x','test');bus.flush();A.ask(id,[compatible()]);bus.flush();assert.equal(A.observe(id).state,'CLOSED');
 });
+test('§16.2 E-16 an unverified level is treated as absent, the handoff stands, and the recipient reports it',()=>{
+ for(const verified of [false,true]){
+  const evidence=()=>({ref:'mandate:1',verify:()=>true});
+  const {A,B,bus,id}=pair({authority:{NEGOTIATE_NONBINDING:true}},{conditions:{x:'yes'},policy:{x:'session'}},{evidence},verified?{verifyEvidence:(_l,ref)=>ref==='mandate:1'}:{});
+  A.ask(id,[compatible()]);bus.flush();A.requestConsent(id,'handoff',['target']);bus.flush();
+  const h=A.handoff(id,{kind:'protocol',protocol_ref:'target'},{authorized_scope:['NEGOTIATE_NONBINDING']});bus.flush();
+  assert.deepEqual(h.evidence,{NEGOTIATE_NONBINDING:'mandate:1'});
+  const closes=messages(bus,'SessionClose') as any[];
+  assert.ok(!closes.some(c=>c.reason==='unsupported'));
+  const fromB=closes.filter(c=>c.ignored_scope);
+  if(verified)assert.equal(fromB.length,0);else{assert.equal(fromB.length,1);assert.deepEqual(fromB[0].ignored_scope,['NEGOTIATE_NONBINDING']);assert.equal(fromB[0].reason,'completed');}
+  void B;
+ }
+});
 test('§14.7 handoff requires action and target-specific consent',()=>{
  const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});A.ask(id,[compatible()]);bus.flush();
  assert.throws(()=>A.handoff(id,{kind:'protocol',protocol_ref:'target'}));A.requestConsent(id,'handoff',['target']);bus.flush();assert.throws(()=>A.handoff(id,{kind:'protocol',protocol_ref:'other'}));A.handoff(id,{kind:'protocol',protocol_ref:'target'});bus.flush();assert.equal(A.observe(id).close_reason,'completed');assert.equal(messages(bus,'Handoff').length,1);

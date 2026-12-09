@@ -300,7 +300,9 @@ class PyPeer:
         elif isinstance(m, Opportunity):
             notes.append("Opportunity received (the reference keeps no state for it)")
         elif isinstance(m, Handoff):
-            self.session.record_handoff(m)
+            signal = agent.receive_handoff(m)
+            if signal is not None:
+                out.append(signal)
         elif isinstance(m, SessionClose):
             self.session.record_close(m)
 

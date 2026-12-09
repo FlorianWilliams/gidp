@@ -16,7 +16,7 @@ export interface Session {
  outgoing:Map<string,RequestRecord>;incoming:Map<string,RequestRecord>;lastResponderStatus?:Status;
  grants:Grant[];identity:Record<string,IdentityStatus>;received:Map<string,CachedValue>;released:Set<string>;
  peerContingencies:Set<string>;learnedDependencies:Set<string>;opportunity?:Opportunity;snapshot?:Opportunity;
- approvals:Set<string>;handedValues?:Record<string,JSONValue>;trust:string[];
+ approvals:Set<string>;handedValues?:Record<string,JSONValue>;handoffScope?:Level[];trust:string[];
 }
 export interface AgentOptions {
  profile?:Profile;maxDepth?:'network'|'session';features?:string[];trustProperties?:string[];
@@ -26,7 +26,7 @@ export interface AgentOptions {
  disclosureConditions?:Record<string,{reciprocal?:boolean;verification_required?:string[];allowFirst?:boolean}>;
  verifyCredential?:(reference:string,credential:unknown)=>boolean;
  evidence?:(level:Level)=>{ref:string;verify:()=>boolean}|undefined;
- acceptUnevidenced?:boolean;
+ verifyEvidence?:(level:Level,ref:string)=>boolean;
  coarsenEvaluationOnly?:boolean;
 }
 export class Refusal extends Error {rule:string;constructor(rule:string,message:string){super(message);this.rule=rule;}}
@@ -379,8 +379,12 @@ export class Agent {
    if(m.type==='Handoff'){
     const target=this.targetRef(m.target);
     if(!['QUALIFIED','CONSENTED'].includes(this.state(s))||!this.hasGrant(s,this.id,'handoff',target)||!s.opportunity||canonical(m.contingent_on)!==canonical(s.opportunity.contingent_on)){this.close(s,'unsupported');return;}
-    if(m.authorized_scope.length&&this.options.acceptUnevidenced!==true){this.close(s,'unsupported');return;}
-    s.phase='HANDED_OFF';this.note('handoff_received',{target,authority_evidence:m.authorized_scope.length?'unevidenced':'no transferred authority'});return;
+    // 0.2 draft (E-16): a carried level counts only if its reference verifies; any other level is treated as absent, the Handoff stands, and the levels ignored are reported in the close that ends the handed-off session.
+    const inForce=m.authorized_scope.filter(l=>{const ref=m.evidence?.[l];return ref!==undefined&&this.options.verifyEvidence?.(l,ref)===true;});
+    const ignored=m.authorized_scope.filter(l=>!inForce.includes(l));
+    s.phase='HANDED_OFF';s.handoffScope=inForce;this.note('handoff_received',{target,authority_in_force:inForce,authority_ignored:ignored});
+    if(ignored.length)this.close(s,'completed',undefined,ignored);
+    return;
    }
   }catch(e){
    const rule=e instanceof Refusal?e.rule:'implementation';this.note('rejected',{type:m?.type,rule,message:e instanceof Error?e.message:String(e)});
@@ -397,15 +401,16 @@ export class Agent {
   if(!this.hasGrant(s,s.peer,'handoff',this.targetRef(target)))this.refuse('§14.7','No peer handoff consent for target');
   if(this.interest.authority.INTRODUCE===false||(this.interest.authority.INTRODUCE==='approval_required'&&!opts.approved))this.refuse('§16','Local INTRODUCE needs approval');
   const scope=opts.authorized_scope??[];
-  for(const l of scope){const evidence=this.options.evidence?.(l);if(l==='COMMIT'||this.interest.authority[l]!==true||!evidence?.verify())this.refuse('§16.2','Transferred authority is absent or unevidenced');}
-  const m:Handoff={...this.envelope('Handoff',s),target,authorized_scope:scope,requires_principal_presence:opts.requires_principal_presence??true,contingent_on:[...s.opportunity.contingent_on]};
+  const evidence:Partial<Record<Level,string>>={};
+  for(const l of scope){const e=this.options.evidence?.(l);if(l==='COMMIT'||this.interest.authority[l]!==true||!e?.verify())this.refuse('§16.2','Transferred authority is absent or unevidenced');evidence[l]=e!.ref;}
+  const m:Handoff={...this.envelope('Handoff',s),target,authorized_scope:scope,...(scope.length?{evidence}:{}),requires_principal_presence:opts.requires_principal_presence??true,contingent_on:[...s.opportunity.contingent_on]};
   this.validate(s,m);
   s.handedValues=Object.fromEntries([...s.received].filter(([,v])=>v.retention==='until_handoff').map(([k,v])=>[k,clone(v.value)]));
   s.phase='HANDED_OFF';this.send(s,m);this.close(s,'completed');return m;
  }
- close(s:Session| string,reason:CloseReason='unspecified',request_ref?:string){
+ close(s:Session| string,reason:CloseReason='unspecified',request_ref?:string,ignored_scope?:Level[]){
   if(typeof s==='string')s=this.session(s);if(s.phase==='CLOSED')return;
-  const m:Wire={...this.envelope('SessionClose',s),expires_at:new Date(this.bus.now()+300000).toISOString(),reason,...(request_ref?{request_ref}:{})};
+  const m:Wire={...this.envelope('SessionClose',s),expires_at:new Date(this.bus.now()+300000).toISOString(),reason,...(request_ref?{request_ref}:{}),...(ignored_scope?.length?{ignored_scope}:{})};
   this.validate(s,m);
   this.finishClose(s,reason);this.send(s,m);
  }

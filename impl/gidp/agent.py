@@ -14,7 +14,7 @@ to give them a measured number to set it by.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from itertools import count
@@ -130,6 +130,10 @@ class Agent:
     #: Section 14.7: target references covered by a granted `handoff`
     #: consent in this session.
     handoff_consents: set[str] = field(default_factory=set)
+    #: Verifies a delegation reference carried in a Handoff for one level
+    #: (Section 20). None verifies nothing: every carried level is then
+    #: unevidenced to this Agent (E-16).
+    evidence_verifier: Callable[[Authority, str], bool] | None = None
     _consent_actions: dict[str, tuple[ConsentAction, list[str]]] = field(
         default_factory=dict
     )
@@ -993,10 +997,12 @@ class Agent:
         scope: list[Authority] = []
         if self._authority(Authority.NEGOTIATE_NONBINDING) is AuthorityValue.TRUE:
             scope.append(Authority.NEGOTIATE_NONBINDING)
+        ref = self.standing_interest.authority.evidence_ref
         message = Handoff(
             session_id=self.session.session_id,
             target=HandoffTarget(kind=HandoffKind.PROTOCOL, protocol_ref=protocol_ref),
             authorized_scope=scope,
+            evidence={level: ref for level in scope} if ref else {},
             requires_principal_presence=True,
             contingent_on=self.session.contingent_on(),
             expires_at=_soon(60 * 24),
@@ -1004,3 +1010,36 @@ class Agent:
         self.session.emit_handoff()
         self._log("handoff", protocol_ref)
         return message
+
+    def receive_handoff(self, message: Handoff) -> SessionClose | None:
+        """The recipient's side of a Handoff (0.2 draft, E-16).
+
+        A carried level counts only if its delegation reference verifies;
+        any other level is treated as absent (Section 16.2) and the
+        Handoff still takes effect. The levels treated as absent are
+        reported in the close that ends the handed-off session, so that
+        the emitter knows which authority the target will not see.
+        Raises ProtocolError where 0.1's state rule refuses the Handoff.
+        """
+        assert self.session is not None
+        self.session.record_handoff(message)
+        verify = self.evidence_verifier
+        in_force: list[Authority] = []
+        ignored: list[Authority] = []
+        for level in message.authorized_scope:
+            ref = message.evidence.get(level)
+            if ref is not None and verify is not None and verify(level, ref):
+                in_force.append(level)
+            else:
+                ignored.append(level)
+        self.session.handoff_scope = in_force
+        self._log("handoff_received", ",".join(lv.value for lv in in_force))
+        if not ignored:
+            return None
+        self.session.close(CloseReason.COMPLETED)
+        return SessionClose(
+            session_id=self.session.session_id,
+            reason=CloseReason.COMPLETED,
+            ignored_scope=ignored,
+            expires_at=_soon(),
+        )

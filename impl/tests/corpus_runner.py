@@ -330,13 +330,15 @@ class Corpus:
                 from gidp.vocab import CloseReason
 
                 with pytest.raises(ProtocolError):
-                    other.session.record_handoff(handoff)
+                    other.receive_handoff(handoff)
                 # 0.1's recipient rule: close unsupported, ending the wait;
                 # the emitter moves HANDED_OFF -> CLOSED on the close.
                 other.session.close(CloseReason.UNSUPPORTED)
                 agent.session.close(CloseReason.UNSUPPORTED)
                 return
-            other.session.record_handoff(handoff)
+            signal = other.receive_handoff(handoff)
+            if signal is not None:
+                agent.session.record_close(signal)
             return
 
         raise AssertionError(f"{label}: unknown step {step!r}")
