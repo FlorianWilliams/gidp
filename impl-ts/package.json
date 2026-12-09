@@ -3,12 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=22.16"},
+  "engines": {
+    "node": ">=22.16"
+  },
   "scripts": {
     "test": "node --experimental-strip-types tests/unit.ts && node --experimental-strip-types tests/audit.ts",
     "audit": "node --experimental-strip-types tests/audit.ts",
     "demo": "node --experimental-strip-types tests/demo.ts",
     "validate-profile": "node --experimental-strip-types src/validate-profile.ts",
-    "blind": "node --experimental-strip-types src/run-blind.ts"
+    "blind": "node --experimental-strip-types src/run-blind.ts",
+    "corpus": "node --experimental-strip-types conformance/run-corpus.ts"
   }
 }
