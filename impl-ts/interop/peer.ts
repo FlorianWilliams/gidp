@@ -3,6 +3,10 @@
 // one peer process to the other; this file adapts the TypeScript Agent to
 // that line protocol. See interop/README.md for the commands.
 import {createInterface} from 'node:readline';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {BudgetStore} from '../src/budget.ts';
 import {Agent,Refusal} from '../src/agent.ts';
 import {makeInterest,clone} from '../src/types.ts';
 import type {Connection} from '../src/agent.ts';
@@ -31,7 +35,16 @@ function handle(cmd:any):unknown{
   case 'init':{
    role=cmd.role;peer=role==='A'?'B':'A';
    const profile:Profile|undefined=cmd.profile&&cmd.profile.profile?.id!=='core'?cmd.profile:undefined;
-   agent=new Agent(role,makeInterest(`si:${role}`,cmd.setup??{},false),link,profile?{profile}:{});
+   // A profile's budget needs a public, finite hypothesis model (D07): the
+   // scenario supplies one, and each peer keeps its own ledger.
+   const budget=cmd.hypothesis_model?{budget:new BudgetStore(join(mkdtempSync(join(tmpdir(),'gidp-peer-')),'ledger.json')),budgetDomains:cmd.hypothesis_model}:{};
+   // profiles/FORMAT.md: `conditionally_compatible` never satisfies a joint
+   // predicate, and a responder that wants it to hold answers truthfully.
+   // This engine predates that rule and coarsens every evaluation_only answer
+   // by default (D06), so under a profile with joint predicates the peer is
+   // deployed with coarsening off, as the co-investment demo is.
+   const truthful=profile?.qualification.joint_predicates?.length?{coarsenEvaluationOnly:false}:{};
+   agent=new Agent(role,makeInterest(`si:${role}`,cmd.setup??{},false),link,profile?{profile,...budget,...truthful}:{});
    return {};
   }
   case 'open':session=need().open(peer,{purpose:cmd.purpose,max_depth:cmd.max_depth,profile:cmd.profile_id??'core'});return {};

@@ -29,8 +29,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from peers import ROOT, make  # noqa: E402
 
 SCENARIOS = ROOT / "conformance" / "scenarios"
+PROFILE_SCENARIOS = Path(__file__).resolve().parent / "scenarios"
+PROFILES = ROOT / "profiles"
 SCHEMAS = ROOT / "impl" / "schema"
 PAIRS = ["py-py", "py-ts", "ts-py", "ts-ts"]
+#: Corpus scenarios that test the 0.2 session-model draft, not 0.1
+#: (conformance/README.md); the TypeScript implementation is written to 0.1.
+DRAFT_02 = {"14-expired-question-blocks", "15-handoff-collision"}
 
 
 def _validator(kind: str) -> Draft202012Validator:
@@ -63,10 +68,26 @@ class Run:
         self.withheld: dict[str, tuple[str, dict[str, Any]]] = {}
         self.last_held_ask: tuple[str, str] | None = None
         self.last_disclosure: tuple[str, str, bool] | None = None
+        self.profile_id = scenario.get("profile", "core")
+        manifest = None
+        if self.profile_id != "core":
+            manifest = next(
+                m
+                for m in (
+                    json.loads(p.read_text()) for p in PROFILES.glob("*.profile.json")
+                )
+                if m["profile"]["id"] == self.profile_id
+            )
         for role in self.peers:
             self.call(
                 role,
-                {"op": "init", "role": role, "setup": scenario["setup"].get(role, {})},
+                {
+                    "op": "init",
+                    "role": role,
+                    "profile": manifest,
+                    "hypothesis_model": scenario.get("hypothesis_model"),
+                    "setup": scenario["setup"].get(role, {}),
+                },
             )
 
     # -- plumbing -----------------------------------------------------------
@@ -79,7 +100,7 @@ class Run:
             raise RuntimeError(f"{self.peers[role].name} {cmd['op']}: {reply['error']}")
         for note in reply.get("notes", []):
             text = json.dumps(note) if not isinstance(note, str) else note
-            if "rejected" in text:
+            if "rejected" in text or "opportunity_mismatch" in text:
                 self.problems.append(f"{role} ({self.peers[role].name}) {text}")
         self.emit(role, reply.get("out", []), deliver)
         return reply
@@ -177,6 +198,7 @@ class Run:
                 "op": "open",
                 "purpose": spec["purpose"],
                 "max_depth": spec.get("max_depth", "session"),
+                "profile_id": self.profile_id,
                 "name": self.scenario["scenario"],
             },
         )
@@ -395,7 +417,7 @@ class Run:
 
 def run(pairs: list[str], verbose: bool, only: str | None) -> int:
     failures = 0
-    paths = sorted(SCENARIOS.glob("*.json"))
+    paths = sorted(SCENARIOS.glob("*.json")) + sorted(PROFILE_SCENARIOS.glob("*.json"))
     if only:
         paths = [p for p in paths if only in p.name]
     table: dict[str, dict[str, str]] = {}
@@ -429,9 +451,24 @@ def run(pairs: list[str], verbose: bool, only: str | None) -> int:
             if verbose or not ok:
                 for sender, message in r.transcript if verbose else []:
                     print(f"       {sender} -> {json.dumps(message)}")
-    print(
-        json.dumps({"pairs": pairs, "scenarios": len(paths), "failed_runs": failures})
-    )
+
+    def tally(names: set[str]) -> str:
+        runs = [v for k, row in table.items() if k in names for v in row.values()]
+        return f"{runs.count('pass')}/{len(runs)}"
+
+    corpus = {p.stem for p in paths if p.parent == SCENARIOS}
+    profile = {p.stem for p in paths if p.parent == PROFILE_SCENARIOS}
+    summary = {
+        "pairs": pairs,
+        "scenarios": len(paths),
+        "runs_passed": {
+            "corpus_0.1": tally(corpus - DRAFT_02),
+            "corpus_0.2_draft": tally(corpus & DRAFT_02),
+            "profile": tally(profile),
+        },
+        "failed_runs": failures,
+    }
+    print(json.dumps(summary))
     return 1 if failures else 0
 
 

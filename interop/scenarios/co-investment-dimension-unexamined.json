@@ -1,0 +1,219 @@
+{
+  "scenario": "co-investment-dimension-unexamined",
+  "profile": "gidp.profile.co-investment",
+  "notes": "Everything the profile asks holds except that stage is never examined: the predicate holds in both directions, every answer is compatible, and neither side qualifies, because stage is a required dimension (Section 15.2, profiles/FORMAT.md). Same public hypothesis model as co-investment-nominal.",
+  "spec": [
+    "15.2",
+    "21"
+  ],
+  "hypothesis_model": {
+    "ticket_eur": [
+      {
+        "min": 10000,
+        "max": 100000
+      },
+      {
+        "min": 100000,
+        "max": 500000
+      },
+      {
+        "min": 200000,
+        "max": 800000
+      },
+      {
+        "min": 1000000,
+        "max": 2000000
+      }
+    ],
+    "lead_commitment_eur": [
+      250000,
+      500000,
+      1000000,
+      2000000
+    ]
+  },
+  "setup": {
+    "A": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 100000,
+          "max": 500000
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 200000,
+          "max": 800000
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "co_investment"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "sector",
+            "operator": "intersects",
+            "value": [
+              "ai_infrastructure"
+            ]
+          },
+          {
+            "claim_id": "a2",
+            "key": "geography",
+            "operator": "intersects",
+            "value": [
+              "europe"
+            ]
+          },
+          {
+            "claim_id": "a4",
+            "key": "ticket_eur",
+            "operator": "compatible_with",
+            "value": 300000
+          },
+          {
+            "claim_id": "a5",
+            "key": "lead_commitment_eur",
+            "operator": "overlaps",
+            "value": {
+              "min": 1000000,
+              "max": 2000000
+            }
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a2",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a4",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a5",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "ticket_eur",
+            "operator": "compatible_with",
+            "value": 300000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a6",
+            "key": "sector",
+            "operator": "intersects",
+            "value": [
+              "ai_infrastructure"
+            ]
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a6",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "qualify": {
+        "role": "B",
+        "expect": false
+      }
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "opportunities": {
+        "role": "A",
+        "expect": 0
+      }
+    }
+  ]
+}

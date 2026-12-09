@@ -19,7 +19,12 @@ caller, `PyPeer` takes the choices below and nothing else:
 - identity_status in the Opportunity is the latest `reveal_identity`
   consent answer in each direction, `not_requested` before any;
 - an object that arrives after this side has closed the session is
-  discarded, as the TypeScript implementation does (closes may cross).
+  discarded, as the TypeScript implementation does (closes may cross);
+- a side whose session reaches `incompatible`, by answering or by being
+  answered, closes it, and the requester sends the SessionClose (Section
+  17.2, table row `session_status reaches incompatible`). The reference
+  models the transition (`Session.fail_incompatible`) and leaves taking it
+  to its caller; nothing in the repository took it (E-19).
 """
 
 from __future__ import annotations
@@ -52,7 +57,13 @@ from gidp.objects import (  # noqa: E402
     SessionOpen,
 )
 from gidp.session import Phase, ProtocolError  # noqa: E402
-from gidp.vocab import Authority, CloseReason, ConsentAction, Surface  # noqa: E402
+from gidp.vocab import (  # noqa: E402
+    Authority,
+    CloseReason,
+    ConsentAction,
+    SessionStatus,
+    Surface,
+)
 
 MODELS = {
     cls.__name__: cls
@@ -184,6 +195,9 @@ class PyPeer:
         self.role = cmd["role"]
         self.setup = cmd.get("setup", {})
         self.agent = _build_agent(self.role, self.setup)
+        manifest = cmd.get("profile")
+        if manifest:
+            self.agent.profiles = {manifest["profile"]["id"]: manifest}
 
     def op_open(self, cmd, out, notes):
         self.purpose = cmd["purpose"]
@@ -191,6 +205,7 @@ class PyPeer:
             f"interop-{cmd.get('name', 'session')}",
             purpose=cmd["purpose"],
             max_depth=Surface(cmd.get("max_depth", "session")),
+            profile=cmd.get("profile_id", "core"),
         )
         self._send(out, message)
         self._apply_required_dimensions()
@@ -247,9 +262,18 @@ class PyPeer:
             if response is None:
                 self.held_probes[m.request_id] = m
             else:
-                out.append(response)
+                self._answered(out, response)
         elif isinstance(m, CompatibilityResponse):
             agent.receive_compatibility_response(m, self.sent.get(m.request_ref))
+            if self._incompatible(m):
+                self.session.fail_incompatible()
+                out.append(
+                    SessionClose(
+                        session_id=self.session.session_id,
+                        reason=CloseReason.INCOMPATIBLE,
+                        expires_at=datetime.now(UTC) + timedelta(minutes=15),
+                    )
+                )
         elif isinstance(m, DisclosureRequest):
             if hold:
                 self.held_disclosures[m.request_id] = m
@@ -276,6 +300,19 @@ class PyPeer:
         elif isinstance(m, SessionClose):
             self.session.record_close(m)
 
+    def _incompatible(self, response: Any) -> bool:
+        return (
+            getattr(response, "session_status", None) is SessionStatus.INCOMPATIBLE
+            or self.session.status() is SessionStatus.INCOMPATIBLE
+        )
+
+    def _answered(self, out: list, response: Any) -> None:
+        """Send a compatibility answer; an answer that reports `incompatible`
+        closes this side's session (the requester sends the close)."""
+        out.append(response)
+        if isinstance(response, CompatibilityResponse) and self._incompatible(response):
+            self.session.fail_incompatible()
+
     def op_held(self, cmd, out, notes):
         rid = cmd["request_id"]
         return {"held": rid in self.held_probes or rid in self.held_disclosures}
@@ -287,7 +324,7 @@ class PyPeer:
                 self.held_probes.pop(rid), approved=cmd["granted"]
             )
             if response is not None:
-                out.append(response)
+                self._answered(out, response)
             return
         raise Refused(f"no held request {rid!r}")
 
