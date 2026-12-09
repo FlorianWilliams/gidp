@@ -22,7 +22,7 @@ corpus, the profile format and the gaps recorded for 0.2 in
 `spec/open-problems.md`, and are recorded on the `0.2-dev` branch. P-01 to
 P-09 were found on 6 October 2026 by reviews of the published releases,
 E-13 on 9 December 2026 by running the two implementations against each
-other; both are recorded at the end of this file. The entries are kept because the record of
+other; both groups are recorded at the end of this file. The entries are kept because the record of
 what an implementation found is worth more than a clean file: it is the
 evidence that the draft was tested as well as written.
 

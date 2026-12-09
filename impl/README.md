@@ -48,10 +48,10 @@ pip install -e ".[dev]"
 Then, in order of what each one tells you:
 
 ```
-pytest -q                          # 235 passed
+pytest -q                          # 239 passed
 ruff check .                       # All checks passed!
 mypy gidp                          # Success
-python tools/mutation_check.py     # All 42 mutations were caught.
+python tools/mutation_check.py     # All 43 mutations were caught.
 ```
 
 What each layer catches and misses, the guarantees and their tests, and the rules adopted after the reviews of the release are in [`VERIFICATION.md`](VERIFICATION.md).
