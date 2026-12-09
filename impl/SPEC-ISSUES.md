@@ -1401,3 +1401,58 @@ The same reviews repeat two points already recorded: the leak figures
 measure the reduction of a hypothesis space chosen for each experiment,
 not economic risk or re-identification; and the second implementation has
 not been run against this one.
+
+## E-13 to E-16 — the two implementations on one wire (9 December 2026)
+
+The clean-room TypeScript implementation (E-01 to E-12) is published in
+`impl-ts/`, with an interpreter for the corpus and its expectations. The
+harness in `interop/` plays every corpus scenario between two peer
+processes, side A by one implementation and side B by the other, in the
+four pairings, carrying only JSON wire objects and validating each against
+`impl/schema/`. The corpus is the arbiter. The interpreter, the harness
+and the adapter around the reference (`interop/peers.py`) were written by
+a language model; the TypeScript engine is unchanged. First run: 61 of 68
+pairings passed. Classified as in E-01 to E-12.
+
+**E-13 — reference. Both sides could send the same `request_id`.**
+Section 14 requires a `request_id` unique within the session. Each Agent
+numbered its requests from `r-1`, so in a session between two reference
+Agents a DisclosureRequest from the responder carried the identifier of
+the initiator's SessionOpen. Nothing in the reference's own suite put two
+of its Agents on one wire with requests in both directions. Identifiers
+now carry a random part. Property test added: every interleaving of claims
+and disclosure requests from both sides, up to four requests, checked
+against the identifiers that crossed the wire.
+
+**E-14 — corpus. Scenario 05 asserted a status that depends on delivery.**
+After an `incompatible` result the responder may close at once (Section
+17.2); the TypeScript responder does, the reference does not. The
+initiator that has received the SessionClose reports `closed`, the one that
+has not reports `incompatible`, and Section 15.2 maps both to CLOSED
+without saying which a session closed for incompatibility reports. The
+scenario now asserts the status reported on the wire, which is what its
+note states. The question for 0.2: which `session_status` a side reports
+once a session has closed with reason `incompatible`.
+
+**E-15 — corpus. Scenario 14 relied on qualification being triggered.**
+Its initiator was expected not to be QUALIFIED while a held question was
+outstanding, but the first answer already met every entry condition. The
+corpus README allows an implementation to qualify on its own after each
+event, and one that does qualified before the held question was asked. B
+now requires both dimensions. Scenario 14 tests the 0.2 deadline semantics
+(supersession of an expired claim), which the TypeScript implementation,
+written against 0.1, does not implement; it fails there for that reason
+only.
+
+**E-16 — specification. An unevidenced authority level in a Handoff.**
+Section 16.2 requires an implementation that cannot produce a delegation
+artefact to "represent the level as unevidenced", and lets the
+counterparty "treat an unevidenced assertion as absent". The Handoff
+(Section 14.7) has no field that marks a level as unevidenced, and its
+own example carries `authorized_scope: [NEGOTIATE_NONBINDING]` with no
+evidence. The reference sends that example; the TypeScript recipient
+closes the session `unsupported` on any `authorized_scope` it cannot
+verify (its D13). Scenario 09 passes in each implementation alone and
+fails between them, with the reference as A. Not resolved in either
+implementation: 0.2 has to say how a level travels unevidenced, and
+whether a recipient that treats it as absent proceeds or refuses.
