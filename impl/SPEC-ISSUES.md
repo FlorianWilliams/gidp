@@ -1383,5 +1383,6 @@ the initiator's SessionOpen. Nothing in this suite put two of its Agents
 on one wire with requests in both directions. Identifiers now carry a
 random part. Property test added (every interleaving of claims and
 disclosure requests from both sides, up to four requests, checked against
-the identifiers that crossed the wire), and a mutation.
+the identifiers that crossed the wire), and a mutation. The harness, the
+correction and its test were written by a language model.
 
