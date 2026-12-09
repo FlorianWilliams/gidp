@@ -22,8 +22,8 @@ disagreement is logged in `impl/SPEC-ISSUES.md` and the text is fixed.
 Implementer: a large language model (GPT-6 Astra Max), run in a fresh
 session with no access to the reference code, to the companion documents
 or to any outside source, under an evaluation protocol designed to make
-silent invention visible. The code is not published; this entry reports
-the method and the results.
+silent invention visible. Location: `impl-ts/` on the `0.2-dev` branch,
+with its decision journal, since December 2026. Licence: Apache 2.0.
 
 Given: the specification, the exported schemas, the profile manifest
 format and one profile instance (co-investment), and a set of thirteen
@@ -55,12 +55,37 @@ Results, compared afterwards with the full scenarios:
   schemas. All three are corrected in this release (`impl/SPEC-ISSUES.md`,
   E-01, E-02, E-09).
 
-What this does not show: that two implementations by different people
-interoperate on the wire (the second implementation was run against the
-scenarios, not against the first), that the specification is complete,
-or that a model-written implementation substitutes for a human one. The
-next step is the same test run by a human implementer, or by a model of
-another family, against the published scenarios.
+What this did not show in October: that two implementations interoperate
+on the wire, since the second was run against the scenarios and not
+against the first.
+
+## The two implementations against each other, December 2026
+
+The harness in `interop/` plays every corpus scenario, and three sessions
+under the co-investment profile, between two peer processes: side A by one
+implementation and side B by the other, in all four pairings, over JSON
+only, each object validated against the exported schemas. The harness, the
+adapter around the reference and the TypeScript peer were written by a
+language model; the TypeScript engine was not changed.
+
+- 59 of 60 pairings passed on the 0.1 scenarios, and 12 of 12 under the
+  profile. The remaining failure is a gap in the specification: a Handoff
+  has no way to mark an authority level as unevidenced, and the two
+  implementations treat an unevidenced `authorized_scope` differently.
+- The first run found two defects in this reference implementation
+  (identifiers repeated across the two sides of a session; no way to
+  declare a profile on the wire), both corrected; two scenarios whose
+  expectations depended on delivery order or on how qualification is
+  triggered, both repaired; a profile budget enforced by one implementation
+  only; and an `incompatible` transition the reference leaves to its
+  caller. Details: `impl/SPEC-ISSUES.md`, E-13 to E-19.
+
+What this does not show: that the specification is complete, that the
+budgets of Section 24.3 agree between implementations (budget exhaustion
+was not compared), or that a model-written implementation substitutes for
+a human one. The second implementation and every review so far come from
+language models. The next step is the same test with an implementation
+written by a person.
 
 The conformance scenarios, their blind variant and the profile format are
 developed on the 0.2 branch of this repository (`0.2-dev`).

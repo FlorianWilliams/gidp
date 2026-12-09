@@ -14,6 +14,7 @@ of defect is not found a second time by a reviewer.
 | Guarantee tests | `tests/test_guarantees.py` | A promise broken by any question of any shape, on a small domain | Shapes and domains the test does not enumerate (P-07 escaped a test written for integers only) |
 | Mutation check | `tools/mutation_check.py` | A line of code no test defends | Behaviour that is missing or in the wrong place (P-06) |
 | Conformance corpus | `conformance/` on `0.2-dev` | Divergence between implementations on fixed scenarios | Anything the scenarios do not exercise |
+| Cross-implementation run | `interop/` on `0.2-dev` | Two implementations that each pass the corpus alone and disagree on the wire (E-13, E-16) | Duties the adapters take for an implementation (E-19); what neither implementation does |
 | Measurements | `baselines/` | How much a given strategy extracts | Other strategies; and the shipped mechanism, if the harness models it instead of calling it (P-08) |
 | External review | reports, `SPEC-ISSUES.md` | Contradictions in the text (reading); defects in the code (running it) | What the reviewers share as blind spots; every review so far was by a language model |
 
@@ -33,6 +34,7 @@ value is rebuilt and the same claims are replayed through the real Agent.
 | What any sequence of answers reveals never exceeds the budget, and equals what the budget records | 24.3 | `test_the_budget_holds_and_records_what_is_revealed` (thresholds, scalars, labels, lists, the four dependency primitives; budgets of 0, 1 and 2 bits) | P-06 |
 | A new session obtains from an Agent exactly what it would obtain from an Agent that never held a session | 14.5 | `test_a_new_session_obtains_exactly_what_a_fresh_agent_would_give` | P-01 |
 | Under PROBE `approval_required`, nothing is answered before the Principal decides | 16.3 | `test_nothing_is_answered_while_probe_awaits_approval` | P-02 |
+| A `request_id` is unique within the session, whichever side sends | 14 | `test_request_ids_are_unique_within_the_session` | E-13 |
 
 Each row was checked by restoring the defective code and confirming that
 the test fails.

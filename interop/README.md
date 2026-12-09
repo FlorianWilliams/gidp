@@ -1,0 +1,97 @@
+# Two implementations on one wire
+
+This directory plays GIDP sessions between the reference implementation
+(`impl/`, Python) and the clean-room implementation (`impl-ts/`,
+TypeScript). Each side runs behind the same line protocol; the harness
+carries JSON wire objects from one to the other, validates each against
+`impl/schema/`, and checks the scenario's expectations on what crossed the
+wire and on each side's own report of its state. No object of one
+implementation is ever handed to the other.
+
+The harness, the reference adapter and the TypeScript peer were written by
+a language model.
+
+## Run
+
+From the repository root, with the reference installed as in
+`impl/README.md` (its `dev` extra provides `jsonschema`) and Node.js 22.16
+or later:
+
+```sh
+python interop/run.py                       # every scenario, four pairings
+python interop/run.py --pair py-ts          # A = reference, B = TypeScript
+python interop/run.py --scenario co-invest  # scenarios whose file name contains this
+python interop/run.py --verbose             # print every transcript
+```
+
+The pairings are `py-py`, `py-ts`, `ts-py` and `ts-ts`, side A first. The
+same-implementation pairings are controls: a scenario that fails in
+`py-py` but passes in the reference's own corpus test points at the
+adapter, not at the protocol.
+
+## What is played
+
+- `conformance/scenarios/`: the conformance corpus, read with the grammar
+  of `conformance/README.md`. Scenarios 14 and 15 test the 0.2
+  session-model draft; the TypeScript implementation is written to 0.1, and
+  the harness reports them separately.
+- `interop/scenarios/`: sessions declared under a profile (the
+  co-investment profile), in the same grammar plus two top-level fields:
+  `profile`, the profile id declared in SessionOpen, and `hypothesis_model`,
+  the public, finite set of possible values a budget is computed against.
+  The model is a deployment choice; a profile does not supply it.
+
+A request the scenario does not mark `hold` is approved at once by the
+receiving Principal, the corpus convention for `approval_required`.
+
+## Last run (9 December 2026)
+
+| Scenarios | Pairings passed |
+|---|---|
+| Corpus, 0.1 (15 scenarios × 4) | 59 of 60 |
+| Corpus, 0.2 draft (2 × 4) | 5 of 8 |
+| Co-investment profile (3 × 4) | 12 of 12 |
+
+The one 0.1 failure is scenario 09 with the reference as A: the reference
+sends `authorized_scope: [NEGOTIATE_NONBINDING]` in its Handoff with no
+evidence, and the TypeScript recipient closes the session `unsupported`
+(`impl/SPEC-ISSUES.md`, E-16). The 0.2 failures are scenario 14 wherever the
+TypeScript engine plays a side. Findings of this run: E-13 to E-19.
+
+## Line protocol
+
+One JSON object per line on the peer's standard input, one reply per line
+on its standard output. Every reply carries `ok`, `out` (the wire objects
+the peer emitted, in order) and `notes` (local events, not transmitted);
+a refused command carries `refused` and emits nothing.
+
+| Command | Meaning |
+|---|---|
+| `init` `{role, setup, profile?, hypothesis_model?}` | Build the Agent from a corpus `setup` entry; `profile` is a manifest. |
+| `open` `{purpose, max_depth, profile_id, name}` | Side A opens. |
+| `ask` `{claims}` / `request_disclosure` `{attribute, purpose}` / `request_consent` `{action, scope}` | Send a request; the reply carries its `request_id`. |
+| `receive` `{message, hold?}` | Deliver a wire object; `hold` asks the receiver to hold a request for its Principal. |
+| `held` `{request_id}` / `approve` `{request_id, granted}` | Whether a received request is held; the Principal's decision on it. |
+| `principal_answers` `{granted}` | The Principal answers the outstanding consent. |
+| `release` `{request_id}` | Answer a held disclosure request. |
+| `expire` `{request_id}` | The request's deadline passes with no terminal response. |
+| `set_authority` `{level, value}` | The Principal changes a delegation; nothing is sent. |
+| `qualify` | Re-evaluate qualification; the reply carries `qualified`. |
+| `observe` | The side's `state`, `status`, `qualified` and `opportunities_emitted`. |
+| `opportunity` | The Opportunity this side would build, not sent. |
+| `handoff` `{target}` | Emit a Handoff. |
+
+## Duties the adapters take
+
+The reference is a library whose caller routes each message and records
+responses on both sides; `peers.py` is that caller. Where the reference
+leaves a duty to its caller, the adapter takes it, and the choices are
+listed in the module docstring: the initiator emits its Opportunity on
+qualification, with `structure` set to the purpose; a refused incoming
+object closes the session `unsupported`; objects after a close are
+discarded; a session that reaches `incompatible` is closed, and the
+requester sends the SessionClose (E-19).
+
+The TypeScript peer (`impl-ts/interop/peer.ts`) uses the system clock, and
+under a profile with joint predicates it is deployed with coarsening off
+(E-18).

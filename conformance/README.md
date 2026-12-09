@@ -88,6 +88,15 @@ default attributed to the specification, and an undefined `qualify`
 step. It also found two defects of the reference implementation, now
 scenarios 16 and 17.
 
+That implementation is published in `impl-ts/`, with its own interpreter
+for this corpus (`impl-ts/conformance/run-corpus.ts`); it passes the
+fifteen 0.1 scenarios, and scenario 15 of the 0.2 draft. `interop/` plays
+the corpus between the two implementations over JSON. Its first run (9
+December 2026, E-13 to E-19) found two more defects in the corpus, both
+repaired: scenario 05 asserted a local status that depends on whether the
+peer's SessionClose has arrived (E-14), and scenario 14 assumed that
+qualification waits for the `qualify` step (E-15).
+
 ## The blind variant
 
 `scenarios-blind/` holds the 0.1 scenarios with every expectation removed

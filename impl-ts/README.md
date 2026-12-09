@@ -1,0 +1,149 @@
+# GIDP 0.1: a clean-room implementation in TypeScript
+
+This directory holds a second implementation of GIDP 0.1, written
+independently of the reference implementation in `impl/`. It is published
+so that the protocol can be tested between two implementations, and so
+that the record of how it was written can be checked.
+
+## Provenance
+
+**The engine was written by a language model** (GPT-6 Astra Max), in
+October 2026, in a fresh session with no access to the reference code, to
+the companion documents or to any outside source. It was given the
+specification, the exported schemas, the profile format, the co-investment
+profile and thirteen conformance scenarios stripped of their expected
+outcomes. It was required to record, in a journal, every choice the text
+did not determine, with the passage that failed to determine it, before
+writing the code that made the choice; then to run the blind scenarios
+once. The journal is [`DECISIONS.md`](DECISIONS.md). It declares two
+exceptions to the rule of recording before coding (D15, R03).
+
+What happened next is in `impl/SPEC-ISSUES.md`: E-01 to E-12 for what the
+evaluation found in October, E-13 to E-19 for what running the two
+implementations against each other found in December 2026.
+
+**Changed since, by a language model, and declared here:**
+
+- schema and profile paths, in `src/schema.ts`, `src/validate-profile.ts`
+  and `tests/demo.ts`, so that the engine reads `impl/schema/` and
+  `profiles/` instead of the copies it was given in October (the schemas
+  have since been corrected, E-09; every test passes against both);
+- the blind runner (`src/run-blind.ts`): its report text translated into
+  English, and it now runs every blind scenario present instead of
+  thirteen;
+- `conformance/run-corpus.ts`, an interpreter for the corpus with its
+  expectations, written from `conformance/README.md` without reading the
+  reference's interpreter;
+- `interop/peer.ts`, which drives the engine over a line protocol for the
+  cross-implementation harness in `../interop/`;
+- the English translation of the journal: the original was written in
+  French; identifiers, timestamps and quotations of the specification are
+  unchanged.
+
+Apart from those paths, nothing in `src/` other than the blind runner,
+and nothing in `tests/`, was changed.
+
+## Run
+
+Node.js 22.16 or later; no runtime dependency and no network.
+
+```sh
+npm test                 # 26 tests written from the text, 15 written after the audit
+npm run corpus           # the conformance corpus, with its expectations
+npm run demo             # one co-investment session to a Handoff
+npm run validate-profile # the co-investment manifest against its schema
+npm run blind -- ../conformance/scenarios-blind /tmp/blind-reports
+```
+
+Type checking: `tsc -p tsconfig.json` with TypeScript 5.9 and the Node
+types (`npm install --no-save typescript@5.9 @types/node@22`).
+
+To run the two implementations against each other, see `../interop/`.
+
+## Results
+
+| Run | Result |
+|---|---|
+| Unit and audit tests | 41 of 41 |
+| Corpus, 0.1 scenarios (`npm run corpus`) | 15 of 15 |
+| Corpus, scenarios of the 0.2 session-model draft | 1 of 2: scenario 14 uses the 0.2 supersession of an expired claim, which this 0.1 engine refuses |
+| Blind run, October 2026, compared afterwards with the full corpus | 77 of 80 expected outcomes, 79 after journalled corrections; the misses were corpus defects |
+| Against the reference over JSON (`../interop/`) | see `impl/SPEC-ISSUES.md`, E-13 to E-19 |
+
+## Layout
+
+- `src/types.ts`: transmitted objects and the local Standing Interest
+  (Section 14; D01, D02).
+- `src/schema.ts`: offline validation against the exported schemas, plus
+  the constraints the text adds (Sections 14, 26). It covers the keywords
+  those schemas use, not all of JSON Schema 2020-12.
+- `src/evaluate.ts`: operators, hierarchies, surfaces and coarsening
+  (Sections 10, 14.2, 15.5; D05, D06).
+- `src/agent.ts`: states, requests, disclosures, consents, Opportunity,
+  Handoff (Sections 13 to 18; D11 to D19).
+- `src/budget.ts`: a durable information ledger shared per Standing
+  Interest (Section 24.3; D07, D08).
+- `src/memory.ts`: an in-memory link with explicit delivery order, and an
+  audit trail that separates local observations from transmitted objects.
+- `src/provider.ts`: a local discovery provider and a separate index that
+  receives only JSON projections and opaque references (Sections 11, 12,
+  24.11; R10).
+- `tests/unit.ts`: tests written from the text before the scenarios were
+  read. `tests/audit.ts`: regression tests written after them (R04 to R10).
+  `tests/demo.ts`: a co-investment session with a declared public
+  hypothesis model, consent and Handoff.
+
+## Conventions and limits
+
+These are the engine's own choices; none is a default of GIDP.
+
+- Authority levels left unset are `false`. The blind runner injected an
+  explicit laboratory preset because the scenario grammar of the time
+  announced a default the specification does not state (D02); the corpus
+  interpreter does not, following the corpus convention.
+- Under `approval_required`, every request is held for the Principal,
+  SessionOpen included (D18).
+- A `compatible` answer on an `evaluation_only` attribute is coarsened to
+  `conditionally_compatible` by default (D06). This predates the rule of
+  `profiles/FORMAT.md` that a coarsened answer never satisfies a joint
+  predicate; under a profile with joint predicates the engine has to be
+  configured with `coarsenEvaluationOnly: false`, as the demo is (E-18).
+- `ticket_meets` is encoded as `ticket_eur compatible_with <amount>`,
+  answered `compatible` to the same amount in both directions (D04). The
+  profile format later adopted this encoding (E-11).
+- A budgeted claim is answered only against a public, finite hypothesis
+  model supplied by the deployment; without one it is declined (D07). The
+  bound holds only for that model, per attribute, and for a ledger shared
+  by every copy of the interest. It does not bound correlations between
+  attributes, timing channels, outside data or a compromised Agent.
+- A Handoff whose `authorized_scope` cannot be verified is refused, and the
+  session closed `unsupported` (D13). The reference sends such a scope;
+  see E-16.
+- `retention` `session_only` and `until_handoff` are refused locally: this
+  binding cannot erase every copy and derivation (R08).
+- No production deployment, cryptographic guarantee or conformance
+  certificate is claimed.
+
+## Audit
+
+After the blind run, the implementer was asked to audit its own code. Seven
+defects were reproduced and fixed; in each case the specification already
+forbade the behaviour, so none counts as an ambiguity of the protocol. The
+decisions are R04 to R10 in the journal, written before the fix.
+
+| Case | Before | After | Text that sufficed |
+|---|---|---|---|
+| R04 | A hypothesis could carry the requester's own private `conditional_on` list. | Refused before emission; the guard covers the four reserved lists. | 14.3, 19.1 |
+| R05 | An earlier consent still confirmed an identity after INTRODUCE was set to `false`. | `declined`; the current authority is read. | 10.6, 16.3 |
+| R06 | A credential arriving after the deadline released a value if the timer had not run. | No value; closed `expired` with `request_ref`. | 14, 16.3 |
+| R07 | A request without `purpose` was refused but left the session in DISCLOSURE_PENDING. | State unchanged, nothing sent; the same validation order for open, consent, Handoff and close. | 14.4, 16.3 |
+| R08 | `session_only` was accepted by a binding that cannot erase every copy. | Refused before transmission. | 10.7, 14.4 |
+| R09 | A contradicting evaluation callback produced `compatible`, then an Opportunity. | Callback refused; `declined`; no Opportunity. | 15.5 |
+| R10 | A query holding an `evaluation_only` value reached the provider's logic. | Checked before the boundary; the index receives reduced projections and opaque references. | 13, 24.11 |
+
+The audit tests and every later run were written after the scenarios had
+been read: they are not blind.
+
+## Licence
+
+Apache 2.0, as the rest of the code in this repository.
