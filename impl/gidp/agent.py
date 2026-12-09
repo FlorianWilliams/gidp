@@ -159,6 +159,10 @@ class Agent:
     profile_budgets: dict[tuple[str, str], ProfileBudget] = field(
         default_factory=dict
     )
+    #: The side this Agent takes under each profile that declares roles
+    #: (FORMAT.md `profile.roles`; E-20), by profile id. Configuration, like
+    #: the profile itself: an attribute's shape may depend on it.
+    profile_roles: dict[str, str] = field(default_factory=dict)
     _ids: Any = field(default_factory=lambda: count(1))
 
     # -- helpers -----------------------------------------------------------
@@ -313,7 +317,9 @@ class Agent:
         if key not in self.profile_budgets:
             bits = budgeted_bits(manifest)
             self.profile_budgets[key] = ProfileBudget(
-                hypotheses={k: hypothesis_space(manifest, k) for k in bits},
+                space=lambda k: hypothesis_space(
+                    manifest, k, self.profile_roles.get(profile)
+                ),
                 bits=bits,
                 answer=self._result_for,
             )
@@ -332,6 +338,7 @@ class Agent:
         """Evaluate a claim as this Agent answers it; the flag says whether
         the answer is exact (a joint predicate's point test)."""
         assert self.session is not None
+        interest = self._held(interest, claim.key)
         predicate = self.session.joint_predicate_for(claim.key, claim.operator.value)
         if predicate is not None and predicate.value_form == "point":
             # A profile's joint predicate (FORMAT.md): does this one
@@ -344,6 +351,30 @@ class Agent:
             })
             return evaluate_claim(interest, candidate), True
         return evaluate_claim(interest, claim), False
+
+    def _held(self, interest: StandingInterest, key: str) -> StandingInterest:
+        """The interest as the evaluator reads it under the session's
+        profile: a value whose declared shape is a floor or a ceiling is the
+        set of values its holder accepts (FORMAT.md `shape`; E-20). The
+        shape comes from the manifest and this Agent's role, never from the
+        value."""
+        assert self.session is not None
+        manifest = self.profiles.get(self.session.profile)
+        if manifest is None or key not in manifest.get("attributes", {}):
+            return interest
+        from .profile import held_view, shape_of
+
+        shape = shape_of(manifest, key, self.profile_roles.get(self.session.profile))
+        value = interest.interest.conditions.get(key)
+        view = held_view(shape, value)
+        if view is value:
+            return interest
+        conditions = {**interest.interest.conditions, key: view}
+        return interest.model_copy(
+            update={"interest": interest.interest.model_copy(
+                update={"conditions": conditions}
+            )}
+        )
 
     def _result_for(self, interest: StandingInterest, claim: Claim) -> ClaimResult:
         """What this Agent would answer, budget aside: the function the

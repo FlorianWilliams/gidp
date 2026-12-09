@@ -43,6 +43,15 @@
         "description": {
           "type": "string",
           "minLength": 1
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "description": "The roles a party plays under the profile, for attributes whose shape depends on the holder's role (E-20)."
         }
       }
     },
@@ -135,6 +144,28 @@
           },
           "description": {
             "type": "string"
+          },
+          "shape": {
+            "description": "How the holder's value is held: a point, a floor (it accepts that value or more), a ceiling (that value or less), or one of these per role in profile.roles (E-20). Number, integer and money attributes only; a range is a band.",
+            "oneOf": [
+              {
+                "enum": [
+                  "point",
+                  "floor",
+                  "ceiling"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "point",
+                    "floor",
+                    "ceiling"
+                  ]
+                }
+              }
+            ]
           }
         }
       }

@@ -5,7 +5,11 @@
     "version": "0.1",
     "wire": "gidp/0.1",
     "title": "Co-investment",
-    "description": "Private discovery of co-investment counterparties: a follower with a ticket range and sector scope seeks rounds with a committed institutional lead, without announcing that it is deploying."
+    "description": "Private discovery of co-investment counterparties: a follower with a ticket range and sector scope seeks rounds with a committed institutional lead, without announcing that it is deploying.",
+    "roles": [
+      "follower",
+      "round"
+    ]
   },
   "attributes": {
     "sector": {
@@ -63,15 +67,20 @@
       "description": "The Principal's investable range per deal. Typically evaluation_only in the holder's Disclosure Policy; the manifest types it, the Principal protects it."
     },
     "lead_commitment_eur": {
-      "subject": "requirement",
+      "subject": "side_dependent",
+      "subject_note": "A requirement for the follower (the minimum committed lead it accepts) and a fact for the round (the lead committed to it).",
       "type": "money",
       "unit": "EUR",
+      "shape": {
+        "follower": "floor",
+        "round": "point"
+      },
       "general_value_means": "approximate_knowledge",
       "operators": [
         "overlaps"
       ],
       "absent_means": "unknown",
-      "description": "Minimum committed institutional lead the follower requires in the round. A condition on the counterparty's round, not a property of the holder."
+      "description": "The committed institutional lead in the round. The follower holds the floor it requires and accepts any amount at or above it; the round holds the amount committed. An `overlaps` asks whether some value the holder holds or accepts lies in the band."
     },
     "stage": {
       "subject": "fact",

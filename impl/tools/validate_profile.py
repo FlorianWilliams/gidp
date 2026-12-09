@@ -42,12 +42,14 @@ ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$")
 VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+$")
 
 TOP_KEYS = {"manifest", "profile", "attributes", "qualification", "budget", "extensions"}
-PROFILE_KEYS = {"id", "version", "wire", "title", "description"}
+PROFILE_KEYS = {"id", "version", "wire", "title", "description", "roles"}
 ATTR_KEYS = {
     "subject", "subject_note", "type", "unit", "values", "bounds",
     "bounds_exclusive", "general_value_means", "operators", "absent_means",
-    "identifying", "retrieval", "description",
+    "identifying", "retrieval", "description", "shape",
 }
+SHAPES = {"point", "floor", "ceiling"}
+SHAPED_TYPES = {"number", "integer", "money"}
 QUAL_KEYS = {"required_dimensions", "joint_predicates", "opportunity_meaning"}
 PREDICATE_KEYS = {"name", "over", "semantics", "computable_from", "wire"}
 WIRE_KEYS = {"key", "operator", "value", "satisfied_when"}
@@ -82,7 +84,7 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     for key in profile:
         if key not in PROFILE_KEYS:
             e(f"profile: unknown field {key!r}")
-    for key in PROFILE_KEYS:
+    for key in PROFILE_KEYS - {"roles"}:
         if key not in profile:
             e(f"profile: missing field {key!r}")
     profile_id = profile.get("id", "")
@@ -94,6 +96,12 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
           "a published version is immutable, a changed convention is a new one")
     if profile.get("wire") != "gidp/0.1":
         e(f"profile.wire {profile.get('wire')!r}: this format binds to 'gidp/0.1'")
+    roles = profile.get("roles", [])
+    if not isinstance(roles, list) or not all(
+        isinstance(r, str) and r for r in roles
+    ) or len(set(roles)) != len(roles):
+        e("profile.roles: a list of distinct role names")
+        roles = []
 
     extensions = manifest.get("extensions", {})
     for key in extensions:
@@ -132,6 +140,23 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
         typ = attr.get("type")
         if typ not in TYPES:
             e(f"{where}.type: {typ!r} is not one of {sorted(TYPES)}")
+        # E-20: how the holder's value is held, read from the declaration
+        # and the holder's role, never from the value.
+        if "shape" in attr:
+            shape = attr["shape"]
+            if typ not in SHAPED_TYPES:
+                e(f"{where}.shape: only a {sorted(SHAPED_TYPES)} attribute "
+                  "has a shape; a range is a band")
+            elif isinstance(shape, dict):
+                if not roles:
+                    e(f"{where}.shape: a shape per role needs profile.roles")
+                elif set(shape) != set(roles):
+                    e(f"{where}.shape: give a shape for each role in "
+                      f"profile.roles, {roles}")
+                if not all(v in SHAPES for v in shape.values()):
+                    e(f"{where}.shape: each shape is one of {sorted(SHAPES)}")
+            elif shape not in SHAPES:
+                e(f"{where}.shape: one of {sorted(SHAPES)}, or one per role")
         if typ in {"money", "range"} and not attr.get("unit"):
             e(f"{where}: type {typ!r} requires a unit")
         if typ in {"enum", "set"} and not attr.get("values"):
@@ -285,6 +310,10 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
         spec = attributes.get(key, {})
         band = spec.get("type") == "range"
         hypotheses = cells * (cells + 1) // 2 if band else cells
+        raw = spec.get("shape", "point")
+        shapes = sorted(set(raw.values())) if isinstance(raw, dict) else [raw]
+        if band:
+            shapes = ["band"]
         if bits > math.log2(hypotheses):
             e(f"budget.bits_per_attribute.{key}: {bits} bits exceeds the "
               f"{math.log2(hypotheses):.2f} bits the hypothesis space holds; "
@@ -295,7 +324,8 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
             # edge must be askable, not only the cheapest.
             costly = [
                 k for k in range(cells)
-                if _point_cost(k, cells, band) > bits + 1e-9
+                if max(_point_cost(k, cells, shape) for shape in shapes)
+                > bits + 1e-9
             ]
             if costly:
                 e(f"budget.bits_per_attribute.{key}: a joint predicate tests "
@@ -307,12 +337,18 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     return errors
 
 
-def _point_cost(k: int, cells: int, band: bool) -> float:
-    """Worst-case bits of a point asked on the edge that opens cell k: the
-    bands from i <= k to j >= k contain it, (k + 1) * (cells - k) of them;
-    for a point value, one cell does."""
-    hypotheses = cells * (cells + 1) // 2 if band else cells
-    inside = (k + 1) * (cells - k) if band else 1
+def _point_cost(k: int, cells: int, shape: str) -> float:
+    """Worst-case bits of a point asked on the edge that opens cell k, by
+    how the holder's value is held: the bands from i <= k to j >= k contain
+    it, (k + 1) * (cells - k) of them; the floors at or below it, k + 1; the
+    ceilings at or above it, cells - k; a point value, one cell."""
+    hypotheses = cells * (cells + 1) // 2 if shape == "band" else cells
+    inside = {
+        "band": (k + 1) * (cells - k),
+        "floor": k + 1,
+        "ceiling": cells - k,
+        "point": 1,
+    }[shape]
     parts = [n for n in (inside, hypotheses - inside) if n]
     return max(math.log2(hypotheses / n) for n in parts)
 

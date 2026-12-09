@@ -39,7 +39,9 @@ under the profile's own id.
 **`profile`**: identity: `id` (reverse-DNS-style, namespaced, e.g.
 `gidp.profile.co-investment`), `version` (immutable once published; a
 changed convention is a new version), `wire` (the protocol version the
-profile binds to, `"gidp/0.1"`), `title`, `description`.
+profile binds to, `"gidp/0.1"`), `title`, `description`, and optionally
+`roles`, the names of the sides a party can take under the profile (for
+co-investment, `follower` and `round`), which `shape` may refer to.
 
 **`attributes`**: the typed dictionary, one entry per claimable key:
 
@@ -49,6 +51,17 @@ profile binds to, `"gidp/0.1"`), `title`, `description`.
   the counterparty), or `side_dependent` with a mandatory `subject_note`
   (the executive-succession `role` is a fact for the candidate and a
   requirement for the company).
+- `shape`: for a `number`, `integer` or `money` attribute, how the
+  holder's value is held: `point` (the value itself, the default), `floor`
+  (the holder accepts that value or more) or `ceiling` (that value or
+  less); or an object giving one of these per role named in
+  `profile.roles`, when the attribute is `side_dependent` and its shape
+  depends on the holder's side (E-20). A `range` is a band and takes no
+  shape. A claim is answered against the set of values the holder holds or
+  accepts: `overlaps` asks whether that set meets the band, and a joint
+  predicate's point whether it contains the point. The holder's role is
+  part of its configuration under the profile; the value never decides the
+  shape.
 - `type`: `string`, `number`, `integer`, `boolean`, `money`, `enum`,
   `set`, or `range`. `money` and `range` require `unit`; `enum` and `set`
   require `values`; `bounds` (inclusive) are available where ordering
@@ -143,9 +156,10 @@ budgeted attribute:
   only in that case would tell the querent so; `spec/drafts/
   disclosure-controls-0.2.md` proposes total domains for 0.2, and until
   then such a value is a configuration error to fix before deployment.
-- The hypothesis space follows the declared type, never the value held.
-  For a `range` it is every band from cell `i` to cell `j >= i`, `n(n+1)/2`
-  hypotheses for `n` cells; for any other type it is the cells. A private value outside that space is a configuration
+- The hypothesis space follows the declaration and the holder's role,
+  never the value held. For a `range` it is every band from cell `i` to
+  cell `j >= i`, `n(n+1)/2` hypotheses for `n` cells; for a `point` or a
+  `floor` the lower edges of the cells; for a `ceiling` their upper edges. A private value outside that space is a configuration
   error, raised and never answered.
 - `prior`: `uniform` over the hypothesis space, the only prior this format
   version defines.
@@ -179,8 +193,11 @@ required dimensions and predicate ranges name declared attributes;
 operators are core or declared; identifying attributes are neither
 retrievable nor required for qualification; extensions are namespaced;
 every joint predicate has a wire form over its own attributes and
-operators; every bit budget has a lattice and a domain on it, and asks no
-more bits than the domain holds; granularity and budget entries name
+operators; every bit budget has a lattice and a domain on it, asks no
+more bits than its hypothesis space holds, and lets every candidate of a
+joint predicate be asked; a shape is declared on a numeric scalar only,
+and per role for every role the profile names; granularity and budget
+entries name
 declared attributes; no unknown fields anywhere. A manifest that passes
 can be implemented from this document and the specification alone. That
 is the format's conformance bar, and the two instances in this directory

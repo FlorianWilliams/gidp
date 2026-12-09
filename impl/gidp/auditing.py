@@ -244,19 +244,30 @@ class ProfileBudget:
     a model of it (disclosure-controls draft: the decision and the answer
     are the same function)."""
 
-    hypotheses: dict[str, tuple[Any, ...]]
+    #: The declared hypothesis space of a budgeted attribute, computed when
+    #: the attribute is first asked about (it may depend on the holder's
+    #: role, E-20).
+    space: Callable[[str], tuple[Any, ...]]
     bits: dict[str, float]
     answer: Callable[[StandingInterest, Claim], ClaimResult]
     posterior: dict[str, set[int]] = field(default_factory=dict)
+    hypotheses: dict[str, tuple[Any, ...]] = field(default_factory=dict)
+
+    def _space(self, key: str) -> tuple[Any, ...] | None:
+        if key not in self.bits:
+            return None
+        if key not in self.hypotheses:
+            self.hypotheses[key] = self.space(key)
+        return self.hypotheses[key]
 
     def _alive(self, key: str) -> set[int]:
         if key not in self.posterior:
-            self.posterior[key] = set(range(len(self.hypotheses[key])))
+            self.posterior[key] = set(range(len(self._space(key) or ())))
         return self.posterior[key]
 
     def _check_domain(self, interest: StandingInterest, key: str) -> None:
         value = interest.interest.conditions.get(key)
-        if value is not None and value not in self.hypotheses[key]:
+        if value is not None and value not in (self._space(key) or ()):
             raise BudgetDomainError(
                 f"{key}: the private value is outside the hypothesis space "
                 "the profile declares; fix the configuration (E-18)"
@@ -266,7 +277,7 @@ class ProfileBudget:
         self, claim: Claim, interest: StandingInterest
     ) -> dict[ClaimResult, set[int]]:
         parts: dict[ClaimResult, set[int]] = {}
-        hypotheses = self.hypotheses[claim.key]
+        hypotheses = self._space(claim.key) or ()
         alive = self._alive(claim.key)
         if not alive:
             return parts
@@ -283,15 +294,17 @@ class ProfileBudget:
         return parts
 
     def disclosed(self, key: str) -> float:
-        if key not in self.hypotheses:
+        space = self._space(key)
+        if not space:
             return 0.0
-        return log2(len(self.hypotheses[key])) - log2(len(self._alive(key)))
+        return log2(len(space)) - log2(len(self._alive(key)))
 
     def admits(self, claim: Claim, interest: StandingInterest) -> bool:
-        if claim.key not in self.hypotheses:
+        space = self._space(claim.key)
+        if space is None:
             return True
         self._check_domain(interest, claim.key)
-        prior = log2(len(self.hypotheses[claim.key]))
+        prior = log2(len(space))
         limit = self.bits.get(claim.key, 0.0) + 1e-9
         return all(
             prior - log2(len(part)) <= limit
@@ -301,7 +314,7 @@ class ProfileBudget:
     def record(
         self, claim: Claim, interest: StandingInterest, result: ClaimResult
     ) -> None:
-        if claim.key not in self.hypotheses or result is ClaimResult.DECLINED:
+        if self._space(claim.key) is None or result is ClaimResult.DECLINED:
             return
         part = self._partition(claim, interest).get(result)
         if not part:

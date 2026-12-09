@@ -51,9 +51,11 @@ def test_the_pair_is_contrasted_on_purpose():
     succ = _load("executive-succession-0.1.profile.json")
     subjects = {a["subject"] for a in succ["attributes"].values()}
     assert "side_dependent" in subjects, "the asymmetric instance is asymmetric"
-    assert "side_dependent" not in {
-        a["subject"] for a in co["attributes"].values()
-    }, "the narrow instance is not"
+    # The narrow instance is asymmetric in one numeric attribute only: the
+    # lead is a floor for the follower and a fact for the round (E-20).
+    sided = [k for k, a in co["attributes"].items() if a["subject"] == "side_dependent"]
+    assert sided == ["lead_commitment_eur"], "the narrow instance is otherwise symmetric"
+    assert isinstance(co["attributes"]["lead_commitment_eur"]["shape"], dict)
     assert any(a.get("identifying") for a in succ["attributes"].values())
 
 
@@ -215,6 +217,11 @@ def _manifest_session(manifest: dict) -> tuple[Agent, Agent]:
     a = _agent_from_manifest("A", manifest)
     b = _agent_from_manifest("B", manifest)
     profile_id = manifest["profile"]["id"]
+    # A side per role the profile declares (E-20): for co-investment, A is
+    # the follower and B the round.
+    roles = manifest["profile"].get("roles", [])
+    if roles:
+        a.profile_roles[profile_id], b.profile_roles[profile_id] = roles[0], roles[1]
     # The profile is declared on the wire and confirmed by the responder
     # (Sections 14.1, 21); each side puts its rules in force (E-17).
     a.confirm_accept(
@@ -437,3 +444,21 @@ def test_an_accept_confirming_another_profile_is_refused():
     accept = b.handle_session_open(a.open_session("s-z", purpose="test", profile=profile_id))
     with pytest.raises(ProtocolError):
         a.confirm_accept(accept.model_copy(update={"profile": "core"}))
+
+
+def test_a_shape_per_role_names_every_role():
+    broken = _co()
+    broken["attributes"]["lead_commitment_eur"]["shape"] = {"follower": "floor"}
+    _expect_finding(broken, "give a shape for each role")
+
+
+def test_a_shape_needs_a_numeric_scalar():
+    broken = _co()
+    broken["attributes"]["ticket_eur"]["shape"] = "floor"
+    _expect_finding(broken, "a range is a band")
+
+
+def test_a_shape_per_role_needs_the_roles():
+    broken = _co()
+    broken["profile"].pop("roles")
+    _expect_finding(broken, "needs profile.roles")

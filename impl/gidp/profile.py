@@ -50,24 +50,59 @@ def cell_edges(manifest: dict[str, Any], key: str) -> list[int]:
     return list(range(int(domain["min"]), int(domain["max"]) + 1, width))
 
 
-def holds_a_band(manifest: dict[str, Any], key: str) -> bool:
-    """Whether the private value is a band rather than a point, read from
-    the declaration alone (`type: range`), never from the value held."""
-    return bool(manifest["attributes"][key]["type"] == "range")
+class ProfileRoleError(ValueError):
+    """An attribute's shape depends on the holder's role and the Agent has
+    no role under the profile. Raised, never answered (E-20)."""
 
 
-def hypothesis_space(manifest: dict[str, Any], key: str) -> tuple[Any, ...]:
+def shape_of(manifest: dict[str, Any], key: str, role: str | None) -> str:
+    """How the holder's value of `key` is held, from the declaration and
+    the holder's role alone, never from the value (FORMAT.md `shape`;
+    E-20): `band` for a range, else `point`, `floor` or `ceiling`."""
+    spec = manifest["attributes"][key]
+    if spec["type"] == "range":
+        return "band"
+    shape = spec.get("shape", "point")
+    if isinstance(shape, dict):
+        if role not in shape:
+            raise ProfileRoleError(
+                f"{key}: its shape depends on the holder's role, and this "
+                f"Agent has no role among {sorted(shape)} under the profile"
+            )
+        return str(shape[role])
+    return str(shape)
+
+
+def held_view(shape: str, value: Any) -> Any:
+    """The set of values the holder holds or accepts, as the evaluator reads
+    it: a floor accepts its value and more, a ceiling its value and less."""
+    if value is None or isinstance(value, (dict, list)):
+        return value
+    if shape == "floor":
+        return {"min": value}
+    if shape == "ceiling":
+        return {"max": value}
+    return value
+
+
+def hypothesis_space(
+    manifest: dict[str, Any], key: str, role: str | None = None
+) -> tuple[Any, ...]:
     """The finite public hypothesis space of a budgeted attribute, under the
-    uniform prior: the cells for a point, every band from cell i to cell
-    j >= i for a band (n(n+1)/2 of them)."""
+    uniform prior: every band from cell i to cell j >= i for a range
+    (n(n+1)/2 of them), the lower edges of the cells for a point or a
+    floor, their upper edges for a ceiling."""
     edges = cell_edges(manifest, key)
     cells = [(edges[k], edges[k + 1] - 1) for k in range(len(edges) - 1)]
-    if holds_a_band(manifest, key):
+    shape = shape_of(manifest, key, role)
+    if shape == "band":
         return tuple(
             {"min": cells[i][0], "max": cells[j][1]}
             for i in range(len(cells))
             for j in range(i, len(cells))
         )
+    if shape == "ceiling":
+        return tuple(high for _, high in cells)
     return tuple(low for low, _ in cells)
 
 

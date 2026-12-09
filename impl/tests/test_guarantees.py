@@ -419,3 +419,87 @@ def test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals(length):
                 )
     for history, refused in decisions.items():
         assert len(refused) == 1, ("a refusal depended on the value", history)
+
+
+# -- a shaped value: the answer is about the set the holder accepts ---------
+#
+# E-20. A floor accepts its value and more, a ceiling its value and less, a
+# point only itself. The oracle reads the shape from the test's own table
+# and answers by set intersection, without the library.
+
+ORACLE_SETS = {
+    "point": lambda v: (v, v),
+    "floor": lambda v: (v, float("inf")),
+    "ceiling": lambda v: (float("-inf"), v),
+}
+
+
+def _shaped_manifest(shape: Any) -> dict[str, Any]:
+    manifest = _budget_manifest()
+    manifest.pop("budget")
+    manifest["attributes"]["lead_commitment_eur"]["shape"] = shape
+    return manifest
+
+
+def _lead_answer(manifest, role, value, band) -> ClaimResult:
+    from test_profiles import SAMPLE_VALUES, _agent_from_manifest
+
+    profile_id = manifest["profile"]["id"]
+    asker = _agent_from_manifest("Q", manifest)
+    responder = _agent_from_manifest("R", manifest)
+    if role is not None:
+        responder.profile_roles[profile_id] = role
+        asker.profile_roles[profile_id] = "follower" if role == "round" else "round"
+    responder.standing_interest.interest.conditions.update(
+        dict(SAMPLE_VALUES[profile_id], lead_commitment_eur=value)
+    )
+    asker.confirm_accept(
+        responder.handle_session_open(
+            asker.open_session("s-shape", purpose="probe", profile=profile_id)
+        )
+    )
+    request = asker.ask([
+        Claim(key="lead_commitment_eur", operator=ClaimOperator.OVERLAPS,
+              value={"min": band[0], "max": band[1]})
+    ])
+    return responder.handle_compatibility_request(request).results[0].result
+
+
+SHAPE_EDGES = [0, 1000000, 2500000, 5000000, 10000000]
+
+
+@pytest.mark.parametrize(
+    "shape, role, held",
+    [
+        ("point", None, "point"),
+        ("floor", None, "floor"),
+        ("ceiling", None, "ceiling"),
+        ({"follower": "floor", "round": "point"}, "follower", "floor"),
+        ({"follower": "floor", "round": "point"}, "round", "point"),
+    ],
+)
+def test_an_overlap_is_answered_against_the_set_the_holder_accepts(shape, role, held):
+    manifest = _shaped_manifest(shape)
+    values = SHAPE_EDGES
+    bands = [
+        (SHAPE_EDGES[a], SHAPE_EDGES[b] - 1)
+        for a in range(len(SHAPE_EDGES))
+        for b in range(a + 1, len(SHAPE_EDGES))
+    ]
+    for value in values:
+        low, high = ORACLE_SETS[held](value)
+        for band in bands:
+            meets = low <= band[1] and high >= band[0]
+            result = _lead_answer(manifest, role, value, band)
+            assert (result is not ClaimResult.INCOMPATIBLE) == meets, (
+                held, value, band, result
+            )
+            assert result is not ClaimResult.DECLINED
+
+
+def test_a_shape_that_depends_on_the_role_raises_without_one():
+    from gidp.profile import ProfileRoleError
+
+    manifest = _shaped_manifest({"follower": "floor", "round": "point"})
+    with pytest.raises(ProfileRoleError):
+        _lead_answer(manifest, None, 1000000, (0, 2499999))
