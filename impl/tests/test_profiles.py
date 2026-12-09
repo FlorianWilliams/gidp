@@ -23,7 +23,6 @@ from test_conformance import _interest  # noqa: E402
 
 from gidp.agent import Agent  # noqa: E402
 from gidp.objects import Claim, ConditionalInterest, DisclosurePolicy  # noqa: E402
-from gidp.profile import apply_qualification  # noqa: E402
 from gidp.vocab import ClaimOperator, SessionStatus  # noqa: E402
 from tools.validate_profile import validate_manifest  # noqa: E402
 
@@ -194,6 +193,7 @@ def _agent_from_manifest(name: str, manifest: dict) -> Agent:
             ),
             disclosure_policy=DisclosurePolicy(attributes=policy),
         ),
+        profiles={profile_id: manifest},
     )
     return agent
 
@@ -215,9 +215,13 @@ def _manifest_session(manifest: dict) -> tuple[Agent, Agent]:
     a = _agent_from_manifest("A", manifest)
     b = _agent_from_manifest("B", manifest)
     profile_id = manifest["profile"]["id"]
-    a.confirm_accept(b.handle_session_open(a.open_session(f"s-{profile_id}", purpose=profile_id)))
-    for agent in (a, b):
-        apply_qualification(agent.session, manifest)
+    # The profile is declared on the wire and confirmed by the responder
+    # (Sections 14.1, 21); each side puts its rules in force (E-17).
+    a.confirm_accept(
+        b.handle_session_open(
+            a.open_session(f"s-{profile_id}", purpose=profile_id, profile=profile_id)
+        )
+    )
     return a, b
 
 
@@ -332,3 +336,60 @@ def test_a_budget_larger_than_its_domain_never_binds():
     broken = _co()
     broken["budget"]["bits_per_attribute"]["ticket_eur"] = 12
     _expect_finding(broken, "would never bind")
+
+
+# -- the profile on the wire (E-17) -------------------------------------------
+
+
+@pytest.mark.parametrize("path", MANIFESTS, ids=lambda p: p.stem)
+def test_the_profile_is_declared_confirmed_and_applied_on_both_sides(path):
+    manifest = json.loads(path.read_text())
+    profile_id = manifest["profile"]["id"]
+    a = _agent_from_manifest("A", manifest)
+    b = _agent_from_manifest("B", manifest)
+    opened = a.open_session("s-wire", purpose="test", profile=profile_id)
+    accept = b.handle_session_open(opened)
+    a.confirm_accept(accept)
+    assert opened.profile == accept.profile == profile_id
+    required = set(manifest["qualification"]["required_dimensions"])
+    predicates = [p["name"] for p in manifest["qualification"].get("joint_predicates", [])]
+    for agent in (a, b):
+        assert agent.session.profile == profile_id
+        assert agent.session.required_dimensions == required
+        assert [p.name for p in agent.session.joint_predicates] == predicates
+
+
+@pytest.mark.parametrize("path", MANIFESTS, ids=lambda p: p.stem)
+def test_a_responder_without_the_profile_closes_unsupported(path):
+    from gidp.objects import SessionClose
+    from gidp.vocab import CloseReason
+
+    manifest = json.loads(path.read_text())
+    profile_id = manifest["profile"]["id"]
+    a = _agent_from_manifest("A", manifest)
+    b = _agent_from_manifest("B", manifest)
+    b.profiles = {}
+    reply = b.handle_session_open(a.open_session("s-x", purpose="test", profile=profile_id))
+    assert isinstance(reply, SessionClose)
+    assert reply.reason is CloseReason.UNSUPPORTED
+
+
+def test_an_agent_declares_only_a_profile_it_implements():
+    from gidp.session import ProtocolError
+
+    manifest = json.loads(MANIFESTS[0].read_text())
+    a = _agent_from_manifest("A", manifest)
+    with pytest.raises(ProtocolError):
+        a.open_session("s-y", purpose="test", profile="gidp.profile.unknown")
+
+
+def test_an_accept_confirming_another_profile_is_refused():
+    from gidp.session import ProtocolError
+
+    manifest = json.loads(MANIFESTS[0].read_text())
+    profile_id = manifest["profile"]["id"]
+    a = _agent_from_manifest("A", manifest)
+    b = _agent_from_manifest("B", manifest)
+    accept = b.handle_session_open(a.open_session("s-z", purpose="test", profile=profile_id))
+    with pytest.raises(ProtocolError):
+        a.confirm_accept(accept.model_copy(update={"profile": "core"}))

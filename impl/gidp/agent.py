@@ -149,6 +149,9 @@ class Agent:
     #: Named at length because `audit` is already the audit *trail*, and the
     #: two are unrelated: one records what happened, this decides what may.
     disclosure_audit: DisclosureAudit | None = None
+    #: Profile manifests this Agent implements, by profile id (Section 21,
+    #: profiles/FORMAT.md). `core` is always implemented and is not listed.
+    profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     _ids: Any = field(default_factory=lambda: count(1))
 
     # -- helpers -----------------------------------------------------------
@@ -181,14 +184,19 @@ class Agent:
         purpose: str,
         max_depth: Surface = Surface.SESSION,
         features: Iterable[Feature] = (),
+        profile: str = PROFILE_CORE,
     ) -> SessionOpen:
         if self._authority(Authority.PROBE) is AuthorityValue.FALSE:
             raise ProtocolError("PROBE authority is false; cannot open a session (16)")
+        if profile != PROFILE_CORE and profile not in self.profiles:
+            raise ProtocolError(
+                f"profile {profile!r} is not implemented by this Agent (Section 21)"
+            )
         self._start_session_state()
         self.session = Session(
             session_id=session_id,
             is_initiator=True,
-            profile=PROFILE_CORE,
+            profile=profile,
             max_depth=max_depth,
         )
         message = SessionOpen(
@@ -197,17 +205,18 @@ class Agent:
             initiator=self.ref,
             purpose=purpose,
             max_depth=max_depth,
-            profile=PROFILE_CORE,
+            profile=profile,
             features=list(features),
             expires_at=_soon(),
         )
         self.session.open(message)
+        self._apply_profile()
         self._note_own_dependencies()
         self._log("session_open", f"purpose={purpose} max_depth={max_depth.value}")
         return message
 
     def handle_session_open(self, message: SessionOpen) -> SessionAccept | SessionClose:
-        if message.profile != PROFILE_CORE:
+        if message.profile != PROFILE_CORE and message.profile not in self.profiles:
             # Section 21: a responder that does not implement the declared
             # profile closes with reason 'unsupported' and does not propose an
             # alternative.
@@ -229,17 +238,18 @@ class Agent:
         self.session = Session(
             session_id=message.session_id,
             is_initiator=False,
-            profile=PROFILE_CORE,
+            profile=message.profile,
             max_depth=depth,
             features=set(agreed),
         )
         self.session.open(message)
+        self._apply_profile()
         accept = SessionAccept(
             session_id=message.session_id,
             request_ref=message.request_id,
             responder=self.ref,
             max_depth=depth,
-            profile=PROFILE_CORE,
+            profile=message.profile,
             features=list(agreed),
             expires_at=_soon(),
         )
@@ -275,8 +285,24 @@ class Agent:
             self.standing_interest.interest.conditional_on, visibility
         )
 
+    def _apply_profile(self) -> None:
+        """Put the session's profile rules in force: its required dimensions
+        and joint predicates (Section 21; E-17)."""
+        assert self.session is not None
+        manifest = self.profiles.get(self.session.profile)
+        if manifest is not None:
+            from .profile import apply_qualification
+
+            apply_qualification(self.session, manifest)
+
     def confirm_accept(self, accept: SessionAccept) -> None:
         assert self.session is not None
+        if accept.profile != self.session.profile:
+            # Section 14.1: the accept confirms the profile the open declared.
+            raise ProtocolError(
+                f"SessionAccept confirms profile {accept.profile!r}, "
+                f"the session declared {self.session.profile!r} (Section 14.1)"
+            )
         self.session.max_depth = effective_depth(
             self.session.max_depth, accept.max_depth
         )
