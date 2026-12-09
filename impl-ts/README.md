@@ -38,10 +38,18 @@ implementations against each other found in December 2026.
   cross-implementation harness in `../interop/`;
 - the English translation of the journal: the original was written in
   French; identifiers, timestamps and quotations of the specification are
-  unchanged.
+  unchanged;
+- E-20, in `src/evaluate.ts`, `src/agent.ts` and `src/types.ts`: the
+  engine read the co-investment lead as a floor in code written for that
+  profile alone. It now reads the attribute's `shape` from the manifest
+  and the agent's side under the profile (`profileRole`), as the profile
+  format requires; `tests/demo.ts` gives each side its role. The other
+  profile-specific code of the engine (the `ticket_meets` check, the
+  `compatible_with` reading of a ticket amount, the geography hierarchy)
+  is unchanged.
 
-Apart from those paths, nothing in `src/` other than the blind runner,
-and nothing in `tests/`, was changed.
+Apart from those, nothing in `src/` other than the blind runner, and
+nothing in `tests/`, was changed.
 
 ## Run
 

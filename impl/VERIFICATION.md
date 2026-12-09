@@ -36,6 +36,7 @@ value is rebuilt and the same claims are replayed through the real Agent.
 | Under PROBE `approval_required`, nothing is answered before the Principal decides | 16.3 | `test_nothing_is_answered_while_probe_awaits_approval` | P-02 |
 | A `request_id` is unique within the session, whichever side sends | 14 | `test_request_ids_are_unique_within_the_session` | E-13 |
 | Under a profile's budget, no sequence of questions, across sessions and counterparties, narrows the declared hypothesis space by more than the budget, and a refusal depends only on the questions and answers so far | 24.3, 21 | `test_a_profile_budget_bounds_what_any_sequence_of_questions_reveals` | E-18 |
+| Under a profile, a claim on a shaped value is answered against the set its holder holds or accepts (a point, a floor, a ceiling, or one per side) | 21 | `test_an_overlap_is_answered_against_the_set_the_holder_accepts` | E-20 |
 
 Each row was checked by restoring the defective code and confirming that
 the test fails.

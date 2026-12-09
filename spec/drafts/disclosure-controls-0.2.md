@@ -175,7 +175,9 @@ stays uniform over the hypothesis space, so a profile chooses its
 resolution where its values are dense by placing the edges there.
 
 **The hypothesis space follows the attribute's type.** For a scalar
-attribute the hypotheses are the cells. For a `range` attribute they are
+attribute the hypotheses are the cells, one edge each: the lower edge for
+a point or a floor, the upper edge for a ceiling, the shape being declared
+per side where the sides hold the value differently (E-20). For a `range` attribute they are
 the ranges whose bounds fall on the cells, every pair of cells `i <= j`,
 the range spanning `i` to `j`: there are `n(n+1)/2` of them for `n` cells.
 The 0.1 format counted cells in both cases, which understates what a

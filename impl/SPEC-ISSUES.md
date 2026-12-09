@@ -1418,7 +1418,7 @@ seventeen corpus scenarios: 61 of 68 pairings passed. After E-13 to E-15
 and E-17, and with the adapter duties listed in `interop/peers.py`: 59 of
 60 on the 0.1 scenarios, 5 of 8 on the two scenarios of the 0.2 draft,
 and 12 of 12 on three co-investment scenarios played under the profile;
-after E-18, 16 of 16 on four. Classified as in E-01 to E-12.
+after E-18 and E-20, 20 of 20 on five. Classified as in E-01 to E-12.
 
 **E-13 — reference. Both sides could send the same `request_id`.**
 Section 14 requires a `request_id` unique within the session. Each Agent
@@ -1532,7 +1532,21 @@ reads a private scalar there as a floor, `[value, infinity)`, in code
 specific to this profile (its evaluator); the reference reads any private
 scalar as a point. The two give different answers to a band that lies
 above the floor, and under a budget they partition the hypothesis space
-differently. The profile scenarios ask only bands that start at the bottom
-of the domain, where both readings agree. Not resolved: the format should
-say how a requirement is held and what `overlaps` tests on it, without
-code specific to a profile.
+differently. The lead is also a fact for the round, which holds the amount
+committed, so neither reading is right for both sides.
+
+Corrected on this branch. A manifest may name the sides of its profile
+(`profile.roles`) and declare, for a numeric scalar, how its value is held:
+a point, a floor, a ceiling, or one of these per side (`shape`). A claim
+is answered against the set of values the holder holds or accepts, and the
+hypothesis space of a budget follows the shape. An Agent's side under a
+profile is part of its configuration; an attribute whose shape depends on
+it raises when the Agent has none. The co-investment lead is declared a
+floor for the follower and a point for the round. The reference and the
+TypeScript engine both read the shape from the manifest; the engine's code
+for this profile's lead is removed, and the change is declared in its
+README. Property test: every value and band on a five-edge grid, for each
+shape and each side, against set intersection computed without the
+library; it fails on the previous reference for floors, ceilings and sides.
+One mutation. A fifth profile scenario asks the follower and the round the
+same band and expects opposite answers (20 of 20 pairings).

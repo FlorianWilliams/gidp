@@ -66,10 +66,12 @@ under the co-investment profile, between two peer processes: side A by one
 implementation and side B by the other, in all four pairings, over JSON
 only, each object validated against the exported schemas. The harness, the
 adapter around the reference and the TypeScript peer were written by a
-language model; the TypeScript engine was not changed.
+language model. The TypeScript engine was changed in one place, declared in
+its README: the shape of a value is now read from the manifest (E-20).
 
-- 59 of 60 pairings passed on the 0.1 scenarios, and 16 of 16 under the
-  profile, one scenario spending its budget. The remaining failure is a gap in the specification: a Handoff
+- 59 of 60 pairings passed on the 0.1 scenarios, and 20 of 20 under the
+  profile, one scenario spending its budget and one asking about the lead
+  floor. The remaining failure is a gap in the specification: a Handoff
   has no way to mark an authority level as unevidenced, and the two
   implementations treat an unevidenced `authorized_scope` differently.
 - The first run found two defects in this reference implementation
@@ -79,7 +81,7 @@ language model; the TypeScript engine was not changed.
   triggered, both repaired; a profile budget enforced by one implementation
   only, which the profile format could not let both enforce, corrected in
   the format and the reference; a profile whose meaning on a scalar
-  requirement is left to code; and an `incompatible` transition the reference leaves to its
+  requirement was left to code, now declared in the manifest; and an `incompatible` transition the reference leaves to its
   caller. Details: `impl/SPEC-ISSUES.md`, E-13 to E-20.
 
 What this does not show: that the specification is complete, that the
