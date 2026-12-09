@@ -6,7 +6,7 @@ import {MemoryLink} from '../src/memory.ts';
 import {BudgetStore} from '../src/budget.ts';
 import {MemoryProvider} from '../src/provider.ts';
 import {validateWire} from '../src/schema.ts';
-import {truthful} from '../src/evaluate.ts';
+import {truthful,granularity} from '../src/evaluate.ts';
 import {CORE,makeInterest} from '../src/types.ts';
 import type {Fixture,Wire,Profile} from '../src/types.ts';
 import type {AgentOptions} from '../src/agent.ts';
@@ -101,16 +101,16 @@ test('no profile-specific code: renaming the profile and its joint predicate cha
  const renamed=JSON.parse(JSON.stringify(base)) as Profile;
  (renamed.profile as any).id='example.profile.renamed';
  for(const j of renamed.qualification.joint_predicates??[])(j as any).name='renamed_'+j.name;
- const domains:Record<string,any[]>={ticket_eur:[{min:10000,max:100000},{min:100000,max:500000},{min:200000,max:800000},{min:1000000,max:2000000}],lead_commitment_eur:[250000,500000,1000000,2000000]};
+ const domains:Record<string,any[]>={ticket_eur:[{min:10000,max:49999},{min:50000,max:499999},{min:100000,max:999999},{min:1000000,max:2499999}],lead_commitment_eur:[0,1000000,2500000,5000000]};
  const run=(profile:Profile,hierarchy:boolean)=>{
   const fx=(ticket:any):Fixture=>({conditions:{sector:['ai_infrastructure'],geography:['europe'],ticket_eur:ticket,lead_commitment_eur:1000000,stage:'seed'},
    policy:{sector:'discovery',geography:'discovery',stage:'discovery',ticket_eur:'evaluation_only',lead_commitment_eur:'evaluation_only'},
    authority:{PROBE:true,DISCLOSE:true,INTRODUCE:true,COMMIT:false},...(hierarchy?{hierarchies:{geography:{france:'europe'}}}:{})});
   const dir=mkdtempSync(join(tmpdir(),'gidp-rename-'));
   const bus=new MemoryLink();const opts={profile,budget:new BudgetStore(join(dir,'l.json')),budgetDomains:domains,coarsenEvaluationOnly:false};
-  const A=bus.add('A',fx({min:100000,max:500000}),{...opts,profileRole:'follower'}),B=bus.add('B',fx({min:200000,max:800000}),{...opts,profileRole:'round'});
+  const A=bus.add('A',fx({min:50000,max:499999}),{...opts,profileRole:'follower'}),B=bus.add('B',fx({min:100000,max:999999}),{...opts,profileRole:'round'});
   const id=A.open('B',{purpose:'co_investment'});bus.flush();
-  const qs=()=>[{key:'sector',operator:'intersects',value:['ai_infrastructure']},{key:'geography',operator:'intersects',value:['france']},{key:'stage',operator:'equals',value:'seed'},{key:'ticket_eur',operator:'compatible_with',value:300000},{key:'lead_commitment_eur',operator:'overlaps',value:{min:500000,max:2000000}}];
+  const qs=()=>[{key:'sector',operator:'intersects',value:['ai_infrastructure']},{key:'geography',operator:'intersects',value:['france']},{key:'stage',operator:'equals',value:'seed'},{key:'ticket_eur',operator:'compatible_with',value:250000},{key:'lead_commitment_eur',operator:'overlaps',value:{min:0,max:2499999}}];
   const step=(f:()=>void)=>{try{f();}catch(e){if(!(e instanceof Error)||e.message!=='Terminal session')throw e;}bus.flush();};
   step(()=>A.ask(id,qs()));step(()=>B.ask(id,qs()));step(()=>A.ask(id,[{key:'stage',operator:'equals',value:'seed'}]));
   const results=(messages(bus,'CompatibilityResponse') as any[]).map(m=>m.results.map((r:any)=>r.result));
@@ -118,6 +118,16 @@ test('no profile-specific code: renaming the profile and its joint predicate cha
  };
  for(const hierarchy of [true,false])assert.deepEqual(run(renamed,hierarchy),run(base,hierarchy));
  assert.equal(run(base,true).A,'QUALIFIED');
+});
+test('lattice: a band is a union of whole cells, for a width and for declared edges (P-05, E-18)',()=>{
+ const width={budget:{granularity:{x:{min_bucket_width:10}}}} as any, edges={budget:{granularity:{x:{edges:[0,10,30,100]}}}} as any;
+ const band=(min:number,max:number)=>({key:'x',operator:'overlaps',value:{min,max}});
+ for(const [p,ok,bad] of [[width,[[0,9],[10,49],[20,29]],[[0,10],[10,50],[5,9],[0,8]]],[edges,[[0,9],[10,29],[0,99],[30,99]],[[0,10],[10,30],[0,29.5],[10,19]]]] as const){
+  for(const [a,b] of ok)assert.equal(granularity(band(a,b) as any,p),true,`${a}-${b}`);
+  for(const [a,b] of bad)assert.equal(granularity(band(a,b) as any,p),false,`${a}-${b}`);
+ }
+ assert.equal(granularity({key:'x',operator:'compatible_with',value:30} as any,edges),true);
+ assert.equal(granularity({key:'x',operator:'compatible_with',value:31} as any,edges),false);
 });
 test('§14.7 handoff requires action and target-specific consent',()=>{
  const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});A.ask(id,[compatible()]);bus.flush();

@@ -10,8 +10,8 @@ const ledger=join(mkdtempSync(join(tmpdir(),'gidp-demo-')),'ledger.json');
 // Public, finite deployment hypothesis model. Chosen before the secret values,
 // supplied explicitly: NOT inferred from them and NOT a GIDP profile default.
 const domains:Record<string,JSONValue[]>={ticket_eur:[
- {min:10000,max:100000},{min:100000,max:500000},{min:200000,max:800000},{min:1000000,max:2000000}
-],lead_commitment_eur:[250000,500000,1000000,2000000]};
+ {min:10000,max:49999},{min:50000,max:499999},{min:100000,max:999999},{min:1000000,max:2499999}
+],lead_commitment_eur:[0,1000000,2500000,5000000]};
 const fixture=(ticket:JSONValue):Fixture=>({
  conditions:{sector:['ai_infrastructure'],geography:['europe'],ticket_eur:ticket,lead_commitment_eur:1000000,stage:'seed',principal_identity:'Private Principal'},
  policy:{sector:'discovery',geography:'discovery',stage:'discovery',ticket_eur:'evaluation_only',lead_commitment_eur:'evaluation_only',principal_identity:'session/principal_approval'},
@@ -21,14 +21,14 @@ const fixture=(ticket:JSONValue):Fixture=>({
 const bus=new MemoryLink();
 const options={profile,budget:new BudgetStore(ledger),budgetDomains:domains,coarsenEvaluationOnly:false};
 // E-20: the lead's shape depends on the side; A is the follower, B the round.
-const A=bus.add('A',fixture({min:100000,max:500000}),{...options,profileRole:'follower'}),B=bus.add('B',fixture({min:200000,max:800000}),{...options,profileRole:'round'});
+const A=bus.add('A',fixture({min:50000,max:499999}),{...options,profileRole:'follower'}),B=bus.add('B',fixture({min:100000,max:999999}),{...options,profileRole:'round'});
 const id=A.open('B',{purpose:'co_investment'});bus.flush();
 const questions=()=>[
  {key:'sector',operator:'intersects',value:['ai_infrastructure']},
  {key:'geography',operator:'intersects',value:['france']},
  {key:'stage',operator:'equals',value:'seed'},
- {key:'ticket_eur',operator:'compatible_with',value:300000},
- {key:'lead_commitment_eur',operator:'overlaps',value:{min:500000,max:2000000}}
+ {key:'ticket_eur',operator:'compatible_with',value:250000},
+ {key:'lead_commitment_eur',operator:'overlaps',value:{min:0,max:2499999}}
 ];
 A.ask(id,questions());bus.flush();assert.equal(A.observe(id).session_status,'open');
 B.ask(id,questions());bus.flush();

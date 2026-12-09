@@ -44,7 +44,7 @@ export interface Profile {
   manifest?:string; profile:{id:string;version:string;wire:string;title:string;description:string;roles?:string[]};
   attributes:Record<string,Attribute>;
   qualification:{required_dimensions:string[];joint_predicates?:{name:string;over:string[];semantics:string;computable_from:string;wire?:{key:string;operator:string;value:'point';satisfied_when:'both_directions'|'one_direction'}}[];opportunity_meaning:string};
-  budget?:{granularity?:Record<string,{min_bucket_width:number}>;bits_per_attribute?:Record<string,number>;scope?:string};
+  budget?:{granularity?:Record<string,{min_bucket_width?:number;edges?:number[]}>;bits_per_attribute?:Record<string,number>;scope?:string};
   extensions?:{operators?:string[];intended_use?:string[]};
 }
 export interface Interest {

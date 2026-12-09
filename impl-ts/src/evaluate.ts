@@ -75,12 +75,14 @@ export function coarsen(r:Result,c:Class,allowed:readonly Result[]):Result{
  if(['compatible','conditionally_compatible','incompatible','unknown'].includes(desired)&&allowed.includes('unknown'))return'unknown';
  return'declined';
 }
+// Profile format (P-05, E-18): cells are [k*w, (k+1)*w - 1] for a width, [edges[k], edges[k+1] - 1] for declared edges; a band is a union of whole cells and a point lies on an edge.
 export function granularity(c:Claim,p:Profile):boolean{
- const g=p.budget?.granularity?.[c.key]?.min_bucket_width;if(!g)return true;
- const multiple=(n:number)=>!Number.isFinite(n)||Math.abs(n/g-Math.round(n/g))<1e-9;
- if(c.operator==='compatible_with'&&typeof c.value==='number')return multiple(c.value);
+ const spec=p.budget?.granularity?.[c.key] as {min_bucket_width?:number;edges?:number[]}|undefined;
+ const g=spec?.min_bucket_width,edges=spec?.edges;if(!g&&!edges)return true;
+ const edge=(n:number)=>Number.isInteger(n)&&(edges?edges.includes(n):n%(g as number)===0);
+ if(c.operator==='compatible_with'&&typeof c.value==='number')return edge(c.value);
  if(c.operator!=='overlaps')return true;
- const r=interval(c.value);return !!r&&multiple(r[0])&&multiple(r[1])&&r[1]-r[0]>=g;
+ const r=interval(c.value);return !!r&&r[0]<=r[1]&&edge(r[0])&&edge(r[1]+1);
 }
 export function privateFragment(i:Interest,candidate:JSONValue,trust:string[]=[]):boolean{
  const keys=new Set([...Object.keys(i.conditions),'conditional_on','provides','requires','excludes']);
