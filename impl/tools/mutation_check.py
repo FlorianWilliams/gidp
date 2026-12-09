@@ -289,6 +289,12 @@ MUTATIONS = (
         "        if retention is not None and retention not in self.dischargeable_retention:",
         "        if False:",
     ),
+    Mutation(
+        "a request_id is unique within the session, whichever side sends (14, E-13)",
+        "gidp/agent.py",
+        '        return f"r-{uuid4().hex[:16]}-{next(self._ids)}"',
+        '        return f"r-{next(self._ids)}"',
+    ),
 )
 
 

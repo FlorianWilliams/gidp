@@ -22,8 +22,8 @@ disagreement is logged in `impl/SPEC-ISSUES.md` and the text is fixed.
 Implementer: a large language model (GPT-6 Astra Max), run in a fresh
 session with no access to the reference code, to the companion documents
 or to any outside source, under an evaluation protocol designed to make
-silent invention visible. The code is not published; this entry reports
-the method and the results.
+silent invention visible. Location: `impl-ts/` on the `0.2-dev` branch,
+with its decision journal, since December 2026. Licence: Apache 2.0.
 
 Given: the specification, the exported schemas, the profile manifest
 format and one profile instance (co-investment), and a set of thirteen
@@ -55,12 +55,18 @@ Results, compared afterwards with the full scenarios:
   schemas. All three are corrected in this release (`impl/SPEC-ISSUES.md`,
   E-01, E-02, E-09).
 
-What this does not show: that two implementations by different people
-interoperate on the wire (the second implementation was run against the
-scenarios, not against the first), that the specification is complete,
-or that a model-written implementation substitutes for a human one. The
-next step is the same test run by a human implementer, or by a model of
-another family, against the published scenarios.
+What this did not show in October: that two implementations interoperate
+on the wire, since the second was run against the scenarios and not
+against the first. That run was made in December 2026 on the `0.2-dev`
+branch (`interop/`): the two implementations agreed on 59 of 60 pairings
+of the 0.1 scenarios and on 12 of 12 under the co-investment profile, and
+the run found one defect in this reference implementation, corrected on
+both branches (`impl/SPEC-ISSUES.md`, E-13). The full record is in the
+`0.2-dev` copy of this page.
+
+What this does not show: that the specification is complete, or that a
+model-written implementation substitutes for a human one. The next step is
+the same test with an implementation written by a person.
 
 The conformance scenarios, their blind variant and the profile format are
 developed on the 0.2 branch of this repository (`0.2-dev`).

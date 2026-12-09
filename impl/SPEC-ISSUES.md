@@ -8,7 +8,7 @@ carefully.
 Each entry states what the specification says, what a reader cannot determine
 from it, what this implementation decided, and whether GIDP 0.1 should change.
 
-**Status, 6 October 2026.** The file holds three series. S-01 to S-64 were
+**Status, 9 December 2026.** The file holds three series. S-01 to S-64 were
 found between 23 and 29 September 2026, S-01 to S-21 while writing this
 implementation and S-22 to S-64 by external review. The reviewers were large language models, each given the specification without its drafting history or the code; human review begins with publication. All were applied before
 the specification was frozen for publication, which is why they belong to 0.1
@@ -20,8 +20,9 @@ were corrected in the 0.1 reference implementation and its exported schemas;
 they are recorded at the end of this file. The other E-items concern the
 corpus, the profile format and the gaps recorded for 0.2 in
 `spec/open-problems.md`, and are recorded on the `0.2-dev` branch. P-01 to
-P-09 were found on 6 October 2026 by reviews of the published releases and
-are recorded at the end of this file. The entries are kept because the record of
+P-09 were found on 6 October 2026 by reviews of the published releases,
+E-13 on 9 December 2026 by running the two implementations against each
+other; both are recorded at the end of this file. The entries are kept because the record of
 what an implementation found is worth more than a clean file: it is the
 evidence that the draft was tested as well as written.
 
@@ -1365,3 +1366,22 @@ The same reviews repeat two points already recorded: the leak figures
 measure the reduction of a hypothesis space chosen for each experiment,
 not economic risk or re-identification; and the second implementation has
 not been run against this one.
+
+## E-13 — found by running the two implementations against each other (9 December 2026)
+
+The clean-room TypeScript implementation and a harness that plays the
+conformance corpus between it and this implementation over JSON are on
+the `0.2-dev` branch (`impl-ts/`, `interop/`), where the whole run is
+recorded (E-13 to E-19). One finding is a defect of the 0.1 reference
+code, corrected here as well.
+
+**E-13 — reference. Both sides could send the same `request_id`.**
+Section 14 requires a `request_id` unique within the session. Each Agent
+numbered its requests from `r-1`, so in a session between two reference
+Agents a DisclosureRequest from the responder carried the identifier of
+the initiator's SessionOpen. Nothing in this suite put two of its Agents
+on one wire with requests in both directions. Identifiers now carry a
+random part. Property test added (every interleaving of claims and
+disclosure requests from both sides, up to four requests, checked against
+the identifiers that crossed the wire), and a mutation.
+

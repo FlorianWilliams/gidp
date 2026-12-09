@@ -263,3 +263,46 @@ def test_nothing_is_answered_while_probe_awaits_approval():
             request = a.ask([Claim(key=KEY, operator=operator, value=shape)])
             assert b.handle_compatibility_request(request) is None
     assert not any(entry.event == "claim_answered" for entry in b.audit)
+
+
+# -- request_id: unique within the session, whoever sends ---------------------
+
+#: One request per letter: A or B asks a claim, or asks for a disclosure.
+_REQUESTS = ("A?", "B?", "A!", "B!")
+
+
+def _request_ids(sequence: tuple[str, ...]) -> list[str]:
+    """Every request_id emitted in a session where the two sides send the
+    requests of `sequence` in order, each answered before the next."""
+    a = Agent(ref="agent:a", standing_interest=_interest())
+    b = Agent(ref="agent:b", standing_interest=_interest())
+    opened = a.open_session("s-ids", purpose="test")
+    a.confirm_accept(b.handle_session_open(opened))
+    ids = [opened.request_id]
+    claim = Claim(key="domain", operator=ClaimOperator.INTERSECTS, value=["enterprise_software"])
+    for n, step in enumerate(sequence):
+        asker, answerer = (a, b) if step[0] == "A" else (b, a)
+        if step[1] == "?":
+            request = asker.ask([claim.model_copy(update={"claim_id": f"c{n}"})])
+            asker.receive_compatibility_response(
+                answerer.handle_compatibility_request(request), request
+            )
+        else:
+            request = asker.request_disclosure("open_attribute", purpose="q")
+            asker.session.record_disclosure(answerer.handle_disclosure_request(request))
+        ids.append(request.request_id)
+    return ids
+
+
+@pytest.mark.parametrize("length", [1, 2, 3, 4])
+def test_request_ids_are_unique_within_the_session(length):
+    """Guarantee (Section 14): every request-type object carries a
+    request_id unique within the session. The oracle is the list of
+    request_ids that crossed the wire, whichever side sent them; every
+    interleaving of claims and disclosure requests up to four requests is
+    played."""
+    from itertools import product
+
+    for sequence in product(_REQUESTS, repeat=length):
+        ids = _request_ids(sequence)
+        assert len(ids) == len(set(ids)), (sequence, ids)
