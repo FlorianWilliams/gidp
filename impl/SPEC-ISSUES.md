@@ -1412,7 +1412,8 @@ processes, side A by one implementation and side B by the other, in the
 four pairings, carrying only JSON wire objects and validating each against
 `impl/schema/`. The corpus is the arbiter. The interpreter, the harness
 and the adapter around the reference (`interop/peers.py`) were written by
-a language model; the TypeScript engine is unchanged. First run, on the
+a language model, as were the corrections below; the TypeScript engine is
+unchanged. First run, on the
 seventeen corpus scenarios: 61 of 68 pairings passed. After E-13 to E-15
 and E-17, and with the adapter duties listed in `interop/peers.py`: 59 of
 60 on the 0.1 scenarios, 5 of 8 on the two scenarios of the 0.2 draft,
