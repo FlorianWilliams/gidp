@@ -255,3 +255,15 @@ summary recorded beside the grants and referenced by the Opportunity.
 Distributed qualification (two sides agreeing on *the same* evaluation
 rather than each on its own) remains open until that object exists.
 Relaxing one-request-per-direction is the other deferral, above.
+
+## What the reference implementation does today
+
+The 0.1 reference library does not take the `incompatible` row above:
+`Session.fail_incompatible` models it, and no caller in `impl/` invokes
+it (`impl/SPEC-ISSUES.md`, E-19). The cross-implementation adapter
+(`interop/peers.py`) takes it instead. Taking it inside `Agent` would
+close the sessions that the guarantee tests, the probing example and the
+measurement harness use to ask several questions in a row; they would
+have to open one session per question, or probe only where no
+`incompatible` can be produced. Which of the two the 0.2 suite does is
+decided with this draft.

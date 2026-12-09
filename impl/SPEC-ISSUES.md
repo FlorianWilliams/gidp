@@ -1494,4 +1494,5 @@ repository invoked it, so two reference Agents stayed in PROBING after an
 close the sessions that the guarantee tests, the probing example and the
 measurement harness use to ask many questions in a row, so the duty stays
 with the caller for now: `interop/peers.py` takes it. Whether the library
-should take it, and how the harness would then probe, is open.
+should take it, and how the harness would then probe, is recorded for 0.2
+in `spec/drafts/session-model-0.2.md`.
