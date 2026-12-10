@@ -79,6 +79,11 @@ implementations against each other found in December 2026.
   status, and is tallied per role in the Opportunity's `desired`. The
   harness peer passes the features a scenario opens with. One test added
   to `tests/unit.ts`, over every held set and every split of four skills.
+- the wire token, in `src/agent.ts`, `src/types.ts`, `src/provider.ts`
+  and one fixture of `tests/unit.ts`: every object the engine emits now
+  carries `gidp/0.2`, the token of the 0.2 draft, and the built-in `core`
+  profile binds to it. The harness in `../interop/` checks every message
+  against the token stated in Section 14 of the draft.
 
 Apart from those, nothing in `src/` other than the blind runner, and
 nothing in `tests/` other than the four tests named above and the

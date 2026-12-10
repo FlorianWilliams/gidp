@@ -3,7 +3,7 @@
   "profile": {
     "id": "gidp.profile.recruiting",
     "version": "0.1",
-    "wire": "gidp/0.1",
+    "wire": "gidp/0.2",
     "title": "Recruiting",
     "description": "Private discovery between a candidate who is not on the market and an employer with an unannounced opening: each side holds conditions on the other, and pay is the value both protect.",
     "roles": [

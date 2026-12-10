@@ -475,6 +475,12 @@ MUTATIONS = (
         "        if self.phase is Phase.CLOSED:\n            # Closes may cross",
         "        if False:\n            # Closes may cross",
     ),
+    Mutation(
+        "every object carries the token Section 14 requires",
+        "gidp/vocab.py",
+        'VERSION: Final = "gidp/0.2"',
+        'VERSION: Final = "gidp/0.1"',
+    ),
 )
 
 

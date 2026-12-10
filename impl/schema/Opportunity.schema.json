@@ -41,8 +41,8 @@
   "description": "One-way notification produced on PROBING -> QUALIFIED (Section 14.6).",
   "properties": {
     "version": {
-      "const": "gidp/0.1",
-      "default": "gidp/0.1",
+      "const": "gidp/0.2",
+      "default": "gidp/0.2",
       "title": "Version",
       "type": "string"
     },

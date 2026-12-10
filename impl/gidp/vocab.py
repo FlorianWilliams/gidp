@@ -1,6 +1,6 @@
-"""Closed vocabularies of GIDP 0.1.
+"""Closed vocabularies of GIDP 0.2.
 
-Section 26 of the specification freezes these vocabularies for version 0.1:
+Section 26 of the specification freezes these vocabularies for version 0.2:
 an implementation MUST NOT add values to them. Defining them once, here, as
 enumerations means the freeze is enforced by the type system and does not
 depend on prose. The two intended extension points, domain profiles and future
@@ -14,9 +14,9 @@ from __future__ import annotations
 from enum import Enum
 from typing import Final
 
-#: Object version token: the protocol's acronym in lower case (GIDP 0.1
+#: Object version token: the protocol's acronym in lower case (GIDP 0.2
 #: Section 14).
-VERSION: Final = "gidp/0.1"
+VERSION: Final = "gidp/0.2"
 
 PROFILE_CORE = "core"
 

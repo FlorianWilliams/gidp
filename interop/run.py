@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, ClassVar
@@ -51,6 +52,22 @@ def hypothesis_model(
 PROFILE_SCENARIOS = Path(__file__).resolve().parent / "scenarios"
 PROFILES = ROOT / "profiles"
 SCHEMAS = ROOT / "impl" / "schema"
+
+
+def _spec_token() -> str:
+    """The wire token Section 14 of the 0.2 draft requires of every object,
+    read from the specification rather than from either implementation."""
+    text = (ROOT / "spec" / "GIDP-0.2.md").read_text(encoding="utf-8")
+    found = re.findall(
+        r"Every transmitted object MUST carry `type`, `version` \(`\"([^\"`]+)\"`",
+        text,
+    )
+    if len(found) != 1:
+        raise SystemExit("Section 14 must state the wire token exactly once")
+    return found[0]
+
+
+TOKEN = _spec_token()
 PAIRS = ["py-py", "py-ts", "ts-py", "ts-ts"]
 #: Corpus scenarios that test the 0.2 session-model draft, not 0.1
 #: (conformance/README.md); the TypeScript implementation is written to 0.1.
@@ -137,6 +154,11 @@ class Run:
         receiver = "B" if sender == "A" else "A"
         for message in messages:
             self.transcript.append((sender, message))
+            if message.get("version") != TOKEN:
+                self.problems.append(
+                    f"token: {sender} {message.get('type')}: "
+                    f"{message.get('version')!r}, Section 14 requires {TOKEN!r}"
+                )
             for error in schema_errors(message):
                 self.problems.append(f"schema: {sender} {message.get('type')}: {error}")
             if not deliver:

@@ -20,7 +20,7 @@ function pair(a:Fixture={},b:Fixture={},ao:AgentOptions={},bo:AgentOptions={}){
 const compatible=(key='x',value:any='yes')=>({key,operator:'equals',value});
 const messages=(bus:MemoryLink,type:string)=>bus.events.filter(e=>e.message?.type===type).map(e=>e.message as any);
 test('§14 required fields stricter than supplied schemas',()=>{
- assert(validateWire({type:'ConsentRequest',version:'gidp/0.1',session_id:'s',request_id:'r',expires_at:'2027-01-01T00:00:00Z',action:'handoff'}).some(x=>x.includes('scope')));
+ assert(validateWire({type:'ConsentRequest',version:'gidp/0.2',session_id:'s',request_id:'r',expires_at:'2027-01-01T00:00:00Z',action:'handoff'}).some(x=>x.includes('scope')));
 });
 test('§16 authorities do not inherit',()=>{assert.equal(makeInterest('x').authority.PROBE,false);assert.throws(()=>makeInterest('x',{authority:{COMMIT:true}}));});
 test('§§14.6,15.2 one Opportunity automatically on positive response',()=>{

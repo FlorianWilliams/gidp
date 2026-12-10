@@ -1,8 +1,8 @@
-"""Reference implementation of Graduated Interest Disclosure (GIDP) 0.1.
+"""Reference implementation of Graduated Interest Disclosure (GIDP) 0.2.
 
 This package exists to test the specification; it is not a product. It
 implements the bilateral core under the `core` profile and omits
-multi-party discovery, transport bindings and all cryptography: GIDP 0.1
+multi-party discovery, transport bindings and all cryptography: GIDP 0.2
 requires none of these, and a toy version of any of them would misrepresent
 what the protocol guarantees.
 

@@ -1,4 +1,4 @@
-"""The conformance suite of GIDP 0.1, Section 23.2.
+"""The conformance suite of GIDP 0.2, Section 23.2.
 
 One test per criterion, named after it, so that a third party can run this
 suite against their own implementation: "third-party implementation" means

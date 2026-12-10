@@ -18,7 +18,7 @@ export type IdentityStatus = 'not_requested'|'pending_principal_approval'|'grant
 export type DisclosureStatus = 'granted'|'declined'|'pending_principal_approval'|'granted_if_verified'|'granted_if_reciprocal';
 export interface Claim {claim_id:string;key:string;operator:string;value:JSONValue;supersedes?:string[];desired?:boolean|null}
 export interface Outcome {claim_id:string;key:string;result:Result}
-export interface Base {type:string;version:'gidp/0.1';session_id:string;expires_at:string}
+export interface Base {type:string;version:'gidp/0.2';session_id:string;expires_at:string}
 export interface Open extends Base {type:'SessionOpen';request_id:string;initiator:string;purpose:string;max_depth:'network'|'session';profile:string;features:string[];projection_ref?:string;trust_context?:Record<string,JSONValue>}
 export interface Accept extends Base {type:'SessionAccept';request_ref:string;responder:string;max_depth:'network'|'session';profile:string;features:string[]}
 export interface Ask extends Base {type:'CompatibilityRequest';request_id:string;claims:Claim[];allowed_results:Result[]}
@@ -34,7 +34,7 @@ export interface Close extends Base {type:'SessionClose';reason:CloseReason;requ
 export type Request = Open|Ask|Disclose|Consent;
 export type Response = Accept|Answer|Disclosure|Decision;
 export type Wire = Request|Response|Opportunity|Handoff|Close;
-export interface Projection {type:'DiscoveryProjection';version:'gidp/0.1';expires_at:string;projection_id:string;endpoint:string;interest_ref?:string;categories?:string[];domains?:string[];geographies?:string[];relation?:string[];[key:string]:unknown}
+export interface Projection {type:'DiscoveryProjection';version:'gidp/0.2';expires_at:string;projection_id:string;endpoint:string;interest_ref?:string;categories?:string[];domains?:string[];geographies?:string[];relation?:string[];[key:string]:unknown}
 export interface Attribute {
   subject:string; type:string; operators:string[]; absent_means?:'unknown'|'declined';
   general_value_means?:'approximate_knowledge'|'accepted_set'; bounds?:{min?:number;max?:number};
@@ -80,4 +80,4 @@ export function makeInterest(id:string,f:Fixture={},laboratory=false):Interest {
     required_dimensions:[...(f.required_dimensions??[])],pre_approved:[...(f.pre_approved??[])],hierarchies:clone(f.hierarchies??{}),
     validity:{not_before:'2026-01-01T00:00:00Z',expires_at:'2027-01-01T00:00:00Z'},confirmed:true};
 }
-export const CORE:Profile = {profile:{id:'core',version:'0.1',wire:'gidp/0.1',title:'Core',description:'Screening only'},attributes:{},qualification:{required_dimensions:[],opportunity_meaning:'Every standing proposition at qualification had a qualifying answer.'}};
+export const CORE:Profile = {profile:{id:'core',version:'0.1',wire:'gidp/0.2',title:'Core',description:'Screening only'},attributes:{},qualification:{required_dimensions:[],opportunity_meaning:'Every standing proposition at qualification had a qualifying answer.'}};

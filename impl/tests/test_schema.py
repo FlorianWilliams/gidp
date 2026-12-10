@@ -67,7 +67,7 @@ def test_the_schema_rejects_an_object_missing_a_required_field(schema_dir):
     schema = json.loads(
         (schema_dir / "SessionOpen.schema.json").read_text(encoding="utf-8")
     )
-    incomplete = {"type": "SessionOpen", "version": "gidp/0.1"}
+    incomplete = {"type": "SessionOpen", "version": "gidp/0.2"}
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance=incomplete, schema=schema)
 
@@ -78,7 +78,7 @@ def test_the_schema_rejects_a_value_outside_a_closed_vocabulary(schema_dir):
     )
     bad = {
         "type": "SessionClose",
-        "version": "gidp/0.1",
+        "version": "gidp/0.2",
         "session_id": "s",
         "expires_at": "2026-09-23T12:00:00Z",
         "reason": "maybe_later",

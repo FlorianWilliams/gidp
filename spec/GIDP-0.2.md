@@ -721,7 +721,7 @@ expires_at: "2026-09-21T12:20:00Z"
 
 ### 14.5 ConsentRequest / ConsentResponse
 
-`ConsentRequest` required fields: `request_id`, `action` (`disclose_attributes`, `reveal_identity`, `establish_direct_contact`, `handoff`), `scope` (list of attribute keys or, for `reveal_identity`, the identity attributes requested), `reciprocal` (whether the requester will grant the same scope), `binding_commitment` (MUST be `false` in GIDP 0.1). The field is required, rather than omitted, so that the absence of commitment is explicit on the wire and so that a later version can define the conditions under which it may be `true`; the same reasoning applies to the `COMMIT` authority level (Section 16.1).
+`ConsentRequest` required fields: `request_id`, `action` (`disclose_attributes`, `reveal_identity`, `establish_direct_contact`, `handoff`), `scope` (list of attribute keys or, for `reveal_identity`, the identity attributes requested), `reciprocal` (whether the requester will grant the same scope), `binding_commitment` (MUST be `false` in GIDP 0.2). The field is required, rather than omitted, so that the absence of commitment is explicit on the wire and so that a later version can define the conditions under which it may be `true`; the same reasoning applies to the `COMMIT` authority level (Section 16.1).
 
 `ConsentResponse` required fields: `request_ref`, `status` (`granted`, `declined`, `pending_principal_approval`), `granted_scope` (MAY be narrower than requested; empty when not granted).
 
@@ -1102,8 +1102,8 @@ The most likely first binding is an extension of an agent-to-agent protocol such
   "capabilities": {
     "extensions": [
       {
-        "uri": "https://gidp.dev/extensions/gidp/0.1",
-        "description": "Graduated Interest Disclosure 0.1",
+        "uri": "https://gidp.dev/extensions/gidp/0.2",
+        "description": "Graduated Interest Disclosure 0.2",
         "required": false,
         "params": { "profiles": ["core"] }
       }

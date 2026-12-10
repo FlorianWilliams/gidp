@@ -47,11 +47,11 @@ from ..objects import (
     TransmittedObject,
 )
 
-#: Illustrative and unallocated: GIDP 0.1 mints no URI (Section 26). A real
+#: Illustrative and unallocated: GIDP 0.2 mints no URI (Section 26). A real
 #: deployment substitutes its own, and two deployments that choose different
 #: URIs do not interoperate, which is a reason to allocate one before there
 #: are two.
-EXTENSION_URI = "https://gidp.dev/extensions/gidp/0.1"
+EXTENSION_URI = "https://gidp.dev/extensions/gidp/0.2"
 
 #: A2A carries extension data under URI-prefixed keys in `metadata`.
 OBJECT_KEY = f"{EXTENSION_URI}/object"
@@ -86,7 +86,7 @@ class BindingError(Exception):
 
 
 def agent_extension(
-    description: str = "Graduated Interest Disclosure 0.1",
+    description: str = "Graduated Interest Disclosure 0.2",
     required: bool = False,
     params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:

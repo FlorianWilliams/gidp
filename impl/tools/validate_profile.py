@@ -94,8 +94,8 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     if "version" in profile and not VERSION_PATTERN.match(str(profile["version"])):
         e(f"profile.version {profile['version']!r}: expected MAJOR.MINOR; "
           "a published version is immutable, a changed convention is a new one")
-    if profile.get("wire") != "gidp/0.1":
-        e(f"profile.wire {profile.get('wire')!r}: this format binds to 'gidp/0.1'")
+    if profile.get("wire") != "gidp/0.2":
+        e(f"profile.wire {profile.get('wire')!r}: this format binds to 'gidp/0.2'")
     roles = profile.get("roles", [])
     if not isinstance(roles, list) or not all(
         isinstance(r, str) and r for r in roles

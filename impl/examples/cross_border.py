@@ -1,4 +1,4 @@
-"""Appendix C.1 of GIDP 0.1, end to end, printing the full transcript.
+"""Appendix C.1 of GIDP 0.2, end to end, printing the full transcript.
 
 *Principal A*, a French software company, privately authorises its Agent to
 explore expansion into Germany. *Principal B*, a German software company, is

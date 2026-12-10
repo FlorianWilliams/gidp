@@ -39,7 +39,7 @@ under the profile's own id.
 **`profile`**: identity: `id` (reverse-DNS-style, namespaced, e.g.
 `gidp.profile.co-investment`), `version` (immutable once published; a
 changed convention is a new version), `wire` (the protocol version the
-profile binds to, `"gidp/0.1"`), `title`, `description`, and optionally
+profile binds to, `"gidp/0.2"`), `title`, `description`, and optionally
 `roles`, the names of the sides a party can take under the profile (for
 co-investment, `follower` and `round`), which `shape` may refer to.
 

@@ -33,8 +33,8 @@
   "description": "Section 14.8. Carries request_ref only when sent in place of a response.",
   "properties": {
     "version": {
-      "const": "gidp/0.1",
-      "default": "gidp/0.1",
+      "const": "gidp/0.2",
+      "default": "gidp/0.2",
       "title": "Version",
       "type": "string"
     },

@@ -55,7 +55,7 @@ export class Agent {
  private refuse(rule:string,message:string):never {this.note('refusal',{rule,message});throw new Refusal(rule,message);}
  private active(){if(this.interest.state!=='ACTIVE'||!this.interest.confirmed||this.bus.now()<Date.parse(this.interest.validity.not_before)||this.bus.now()>=Date.parse(this.interest.validity.expires_at))this.refuse('§§9.2,9.4,17.1','Standing Interest unavailable');}
  private idFor(kind:string){return`${this.id}-${kind}-${++this.counter}`;}
- private envelope(type:string,s:Session,request=false):any{return{type,version:'gidp/0.1',session_id:s.id,expires_at:new Date(Math.min(s.expires,this.bus.now()+(request?300000:3600000))).toISOString()};}
+ private envelope(type:string,s:Session,request=false):any{return{type,version:'gidp/0.2',session_id:s.id,expires_at:new Date(Math.min(s.expires,this.bus.now()+(request?300000:3600000))).toISOString()};}
  private baseSession(id:string,peer:string,initiator:string,purpose:string,profile:Profile,expires:number,depth:'network'|'session'):Session {
   return{id,peer,initiator,purpose,profile,depth,features:[],expires,phase:'REQUESTED',qualified:false,pending:new Map(),propositions:new Map(),outgoing:new Map(),incoming:new Map(),grants:[],identity:{[this.id]:'not_requested',[peer]:'not_requested'},received:new Map(),released:new Set(),peerContingencies:new Set(),learnedDependencies:new Set(),approvals:new Set(this.interest.pre_approved),trust:[...this.options.trustProperties??[]]};
  }
@@ -412,7 +412,7 @@ export class Agent {
    const rule=e instanceof Refusal?e.rule:'implementation';this.note('rejected',{type:m?.type,rule,message:e instanceof Error?e.message:String(e)});
    if(s&&s.phase!=='CLOSED')this.close(s,e instanceof Refusal&&e.message.includes('Expired')?'expired':'unsupported',('request_id' in (m??{}))?(m as Request).request_id:undefined);
    else if(m?.session_id&&m?.type!=='SessionClose'){
-    const close:Wire={type:'SessionClose',version:'gidp/0.1',session_id:m.session_id,expires_at:new Date(this.bus.now()+300000).toISOString(),reason:'unsupported',...('request_id' in m?{request_ref:m.request_id}:{})};this.bus.send(this.id,from,close);
+    const close:Wire={type:'SessionClose',version:'gidp/0.2',session_id:m.session_id,expires_at:new Date(this.bus.now()+300000).toISOString(),reason:'unsupported',...('request_id' in m?{request_ref:m.request_id}:{})};this.bus.send(this.id,from,close);
    }
   }
  }

@@ -1,13 +1,13 @@
 """Appendix C.5: co-investment, an interdependent conditional interest.
 
-The fourth domain, and the one that presses on the boundary of GIDP 0.1.
+The fourth domain, and the one that presses on the boundary of GIDP 0.2.
 
 The interest here is class 4 (Section 8.4): *I will consider X if another
 party performs or commits to Y*. A family office will follow a round, but only
 if a credible lead commits first. That dependency is the substance of the
 interest, and the third party does not exist yet.
 
-GIDP 0.1 is bilateral. It can *record* the dependency and carry it forward
+GIDP 0.2 is bilateral. It can *record* the dependency and carry it forward
 accurately; it cannot discover the third party, which is what the experimental
 multi-party section is for. The case is run anyway because it shows where
 the bilateral core stops, and it found a gap in the
@@ -300,7 +300,7 @@ def main() -> None:
     say("", "the session qualified, and the Opportunity is *contingent*: the")
     say("", "dependency is recorded and carried forward, but not resolved.")
     say("", "finding the lead is multi-party discovery (Section 19.2),")
-    say("", "which GIDP 0.1 marks experimental and this code does not implement.")
+    say("", "which GIDP 0.2 marks experimental and this code does not implement.")
     say("", "the correct output is a qualified but contingent Opportunity,")
     say("", "handed to a human and not to a negotiation protocol.")
 

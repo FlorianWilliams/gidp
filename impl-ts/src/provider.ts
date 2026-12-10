@@ -43,7 +43,7 @@ export class MemoryProvider {
    projected[key]=clone(value);
   }
   if(!Object.keys(projected).length)throw new Refusal('§11.1','At least one retrieval attribute');
-  const p:Projection={type:'DiscoveryProjection',version:'gidp/0.1',expires_at,projection_id,endpoint,...projected};
+  const p:Projection={type:'DiscoveryProjection',version:'gidp/0.2',expires_at,projection_id,endpoint,...projected};
   const validation=validateWire(p,profile);if(validation.length)throw new Refusal('§14 / schema',validation.join('; '));
   return p;
  }

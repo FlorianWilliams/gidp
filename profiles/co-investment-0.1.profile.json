@@ -3,7 +3,7 @@
   "profile": {
     "id": "gidp.profile.co-investment",
     "version": "0.1",
-    "wire": "gidp/0.1",
+    "wire": "gidp/0.2",
     "title": "Co-investment",
     "description": "Private discovery of co-investment counterparties: a follower with a ticket range and sector scope seeks rounds with a committed institutional lead, without announcing that it is deploying.",
     "roles": [

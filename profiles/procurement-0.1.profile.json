@@ -3,7 +3,7 @@
   "profile": {
     "id": "gidp.profile.procurement",
     "version": "0.1",
-    "wire": "gidp/0.1",
+    "wire": "gidp/0.2",
     "title": "B2B procurement",
     "description": "Private discovery between a buyer sourcing a component without issuing a public tender and a supplier with capacity it does not advertise: price, lead time and terms are held as limits by each side.",
     "roles": [

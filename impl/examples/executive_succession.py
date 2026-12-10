@@ -294,7 +294,7 @@ def main() -> None:
     print(LINE)
     print("Horizontality (Appendix F.2)")
     print(LINE)
-    say("", f"{len(wire.transcript)} objects, all from the GIDP 0.1 core set")
+    say("", f"{len(wire.transcript)} objects, all from the GIDP 0.2 core set")
     say("", "no new object, operator, disclosure class, authority level or state")
     say("", "compared with the cross-border transaction in cross_border.py")
     say("", "what changed: claim keys, values, and what each side keeps local")
