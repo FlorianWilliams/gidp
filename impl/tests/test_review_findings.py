@@ -263,8 +263,11 @@ def test_two_claims_on_one_key_are_two_propositions():
                            value=["enterprise_software"])])
     _exchange(a, b, [Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
                            value="nope")])
-    _exchange(a, b, [Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
-                           value="value")])
+    assert a.session.status() is SessionStatus.INCOMPATIBLE
+    # Since E-19 the `incompatible` closes the session, so the later claim
+    # that used to overwrite it cannot even be asked.
+    with pytest.raises(ProtocolError, match="CLOSED"):
+        a.ask([Claim(key="open_attribute", operator=ClaimOperator.EQUALS, value="value")])
     assert a.session.status() is SessionStatus.INCOMPATIBLE
 
 
@@ -317,11 +320,13 @@ def test_a_claim_may_explicitly_supersede_an_earlier_one():
 
 def test_an_incompatible_result_cannot_be_superseded():
     """A known contradiction ends the session. Letting a requester withdraw
-    one would make bisection (Section 24.3) a supported feature."""
+    one would make bisection (Section 24.3) a supported feature. Since E-19
+    the session is closed before any supersession can be asked; the rule
+    itself is exercised on a desired claim (test_desired_claims)."""
     a, b = _pair()
     first = _exchange(a, b, [Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
                                    value="nope")])
-    with pytest.raises(ProtocolError, match="incompatible"):
+    with pytest.raises(ProtocolError, match="CLOSED"):
         a.ask([Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
                      value="value", supersedes=[first.results[0].claim_id])])
 
@@ -329,7 +334,7 @@ def test_an_incompatible_result_cannot_be_superseded():
 def test_a_claim_may_only_supersede_its_own_side():
     a, b = _pair()
     request = b.ask([Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
-                           value="nope")])
+                           value="value")])
     response = a.handle_compatibility_request(request)
     b.receive_compatibility_response(response, request)
     theirs = response.results[0].claim_id

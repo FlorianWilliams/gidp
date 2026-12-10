@@ -572,22 +572,28 @@ class Session:
         self.phase = Phase.HANDED_OFF
 
     def record_close(self, message: SessionClose) -> None:
+        if self.phase is Phase.CLOSED:
+            # Closes may cross: the requester's close after an
+            # `incompatible` reaches a responder that has already closed
+            # (Section 17.2, E-19). Nothing changes.
+            return
         self.close(message.reason)
 
     # -- status ------------------------------------------------------------
 
     def status(self) -> SessionStatus:
         """Compute ``session_status`` per the table of Section 15.2."""
-        if self.phase is Phase.CLOSED:
-            return SessionStatus.CLOSED
-
         # 0.2 draft (E-25): a desired proposition is not an entry condition;
         # its result neither closes the session nor enables qualification.
         conditions = self._conditions()
         values = list(conditions.values())
 
+        # A session closed by an `incompatible` keeps reporting it (E-19).
         if ClaimResult.INCOMPATIBLE in values:
             return SessionStatus.INCOMPATIBLE
+
+        if self.phase is Phase.CLOSED:
+            return SessionStatus.CLOSED
 
         # Section 15.2: the entry conditions decide the transition; once it
         # is taken the status is kept, whatever is recorded afterwards.

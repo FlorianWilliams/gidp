@@ -451,6 +451,30 @@ MUTATIONS = (
         "        if Feature.DESIRED_CLAIMS in self.session.features:\n            return",
         "        return",
     ),
+    Mutation(
+        "the responder closes on the incompatible it reports (17.2, E-19)",
+        "gidp/agent.py",
+        "        if incompatible:\n            # Section 17.2",
+        "        if False:\n            # Section 17.2",
+    ),
+    Mutation(
+        "the requester closes and sends the SessionClose (17.2, E-19)",
+        "gidp/agent.py",
+        "            or self.session.status() is SessionStatus.INCOMPATIBLE\n        ):\n            self.session.fail_incompatible()",
+        "            and False\n        ):\n            self.session.fail_incompatible()",
+    ),
+    Mutation(
+        "a closed session takes no further question (17.2, E-19)",
+        "gidp/agent.py",
+        '        self.session._require_open("CompatibilityRequest")',
+        "        pass",
+    ),
+    Mutation(
+        "a close that crosses one already taken is not an error (17.2, E-19)",
+        "gidp/session.py",
+        "        if self.phase is Phase.CLOSED:\n            # Closes may cross",
+        "        if False:\n            # Closes may cross",
+    ),
 )
 
 

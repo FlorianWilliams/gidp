@@ -43,6 +43,7 @@ from gidp.objects import (  # noqa: E402
     DisclosurePolicy,
     StandingInterest,
 )
+from gidp.session import Phase  # noqa: E402
 from gidp.vocab import (  # noqa: E402
     Authority,
     AuthorityValue,
@@ -80,10 +81,16 @@ def _transcript(key: str, value: Any, audit, claims: list[Claim]) -> tuple:
     a = Agent(ref="agent:a", standing_interest=_interest())
     b = Agent(ref="agent:b", standing_interest=_holding(key, value),
               disclosure_audit=audit, query_budget=1_000_000)
-    opened = a.open_session("s", purpose="test", features=[Feature.DEPENDENCY_PRIMITIVES])
-    a.confirm_accept(b.handle_session_open(opened))
     out = []
-    for claim in claims:
+    for n, claim in enumerate(claims):
+        if b.session is None or b.session.phase is Phase.CLOSED:
+            # An `incompatible` closes the session (Section 17.2, E-19). The
+            # audit belongs to the responder's Standing Interest and spans
+            # sessions, so the next question opens a new one.
+            opened = a.open_session(
+                f"s-{n}", purpose="test", features=[Feature.DEPENDENCY_PRIMITIVES]
+            )
+            a.confirm_accept(b.handle_session_open(opened))
         response = b.handle_compatibility_request(a.ask([claim.model_copy()]))
         assert isinstance(response, CompatibilityResponse)
         out.append(response.results[0].result)

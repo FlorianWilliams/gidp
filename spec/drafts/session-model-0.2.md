@@ -331,15 +331,15 @@ Relaxing one-request-per-direction is the other deferral, above.
 
 ## What the reference implementation does today
 
-The 0.1 reference library does not take the `incompatible` row above:
-`Session.fail_incompatible` models it, and no caller in `impl/` invokes
-it (`impl/SPEC-ISSUES.md`, E-19). The cross-implementation adapter
-(`interop/peers.py`) takes it instead. Taking it inside `Agent` would
-close the sessions that the guarantee tests, the probing example and the
-measurement harness use to ask several questions in a row; they would
-have to open one session per question, or probe only where no
-`incompatible` can be produced. Which of the two the 0.2 suite does is
-decided with this draft.
+The reference library takes the `incompatible` row above since E-19
+(`impl/SPEC-ISSUES.md`): the responder closes on the status it reports,
+the requester closes on receiving it and sends the SessionClose, and a
+close that crosses one already taken changes nothing. The suite chose the
+first of the two ways open to it: the guarantee tests and the probing
+example open a new session after each `incompatible`, which leaves their
+measurements unchanged because the budget spans sessions. Closing does not
+slow a prober by more than one round trip; the per-interest budget of
+Section 24.3 is what bounds it.
 
 Since E-16, the reference and the TypeScript engine apply the Handoff
 rule above: `Agent.receive_handoff` puts in force the levels whose

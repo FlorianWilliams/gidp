@@ -26,6 +26,7 @@ from gidp.objects import (  # noqa: E402
     SessionClose,
     StandingInterest,
 )
+from gidp.session import Phase  # noqa: E402
 from gidp.vocab import (  # noqa: E402
     Authority,
     AuthorityValue,
@@ -211,9 +212,12 @@ def _answers(value, width: int, claims: list[tuple]) -> tuple:
     a = Agent(ref="agent:a", standing_interest=_interest())
     b = Agent(ref="agent:b", standing_interest=interest, query_budget=100_000,
               disclosure_audit=GranularityLattice(widths={"x": width}))
-    a.confirm_accept(b.handle_session_open(a.open_session("s-x", purpose="test")))
     out = []
-    for operator, operand in claims:
+    for n, (operator, operand) in enumerate(claims):
+        if b.session is None or b.session.phase is Phase.CLOSED:
+            # An `incompatible` closes the session (Section 17.2, E-19); the
+            # lattice spans sessions, so the next question opens a new one.
+            a.confirm_accept(b.handle_session_open(a.open_session(f"s-{n}", purpose="test")))
         response = b.handle_compatibility_request(
             a.ask([Claim(key="x", operator=operator, value=operand)])
         )

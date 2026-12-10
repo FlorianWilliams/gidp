@@ -65,6 +65,7 @@ from .vocab import (
     NextAction,
     Retention,
     SessionState,
+    SessionStatus,
     Surface,
 )
 
@@ -435,6 +436,9 @@ class Agent:
 
     def ask(self, claims: list[Claim]) -> CompatibilityRequest:
         assert self.session is not None
+        # A closed session takes no further question (Section 17.2): after
+        # an `incompatible`, a new interaction needs a new session (E-19).
+        self.session._require_open("CompatibilityRequest")
         request_id = self._rid()
         # Every claim is a proposition with its own name (S-24).
         claims = [
@@ -635,14 +639,16 @@ class Agent:
         self.session.record_results(outcomes, direction="received")
         self.session.outstanding_requires = set(requires)
 
-        return CompatibilityResponse(
+        status = self.session.status()
+        incompatible = status is SessionStatus.INCOMPATIBLE
+        response = CompatibilityResponse(
             session_id=self.session.session_id,
             request_ref=request.request_id,
             results=outcomes,
-            session_status=self.session.status(),
+            session_status=status,
             contingent_on=self.session.own_contingent_on(),
             next=NextBlock(
-                permitted=[
+                permitted=[NextAction.CLOSE] if incompatible else [
                     NextAction.COMPATIBILITY_REQUEST,
                     NextAction.DISCLOSURE_REQUEST,
                     NextAction.CONSENT_REQUEST,
@@ -652,6 +658,11 @@ class Agent:
             ),
             expires_at=_soon(),
         )
+        if incompatible:
+            # Section 17.2, "session_status reaches incompatible -> CLOSED",
+            # from any stage (E-19). The requester sends the SessionClose.
+            self.session.fail_incompatible()
+        return response
 
     def _answer(
         self, evaluation: LocalEvaluation, *, over_budget: bool, exact: bool = False
@@ -672,11 +683,29 @@ class Agent:
         self,
         response: CompatibilityResponse,
         request: CompatibilityRequest | None = None,
-    ) -> None:
+    ) -> SessionClose | None:
+        """Record a response. Returns the SessionClose this side must send
+        when the session has reached `incompatible` (Section 17.2, E-19)."""
         assert self.session is not None
         self.session.record_compatibility(response)
-        if request is None:
-            return
+        if request is not None:
+            self._mirror_dependencies(response, request)
+        if (
+            response.session_status is SessionStatus.INCOMPATIBLE
+            or self.session.status() is SessionStatus.INCOMPATIBLE
+        ):
+            self.session.fail_incompatible()
+            return SessionClose(
+                session_id=self.session.session_id,
+                reason=CloseReason.INCOMPATIBLE,
+                expires_at=_soon(),
+            )
+        return None
+
+    def _mirror_dependencies(
+        self, response: CompatibilityResponse, request: CompatibilityRequest
+    ) -> None:
+        assert self.session is not None
         # Mirror of the responder's bookkeeping: a confirmed dependency is
         # unresolved for both sides (Section 14.6).
         by_id = {claim.claim_id: claim for claim in request.claims}

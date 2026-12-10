@@ -22,8 +22,8 @@ for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
 by reviews of the published releases. E-13 to E-21 were found on 9
 December 2026 by running the two implementations against each other, and
 E-22 to E-26 the same day by three exploration verticals; both groups
-are recorded at the end of this file. E-24 and E-25 were addressed on 10
-December, and E-26 was placed out of scope for 0.2. The entries are kept because the record of
+are recorded at the end of this file. E-19, E-24 and E-25 were addressed on
+10 December, and E-26 was placed out of scope for 0.2. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
 as written, and is worth more than a clean file.
 
@@ -1545,6 +1545,22 @@ measurement harness use to ask many questions in a row, so the duty stays
 with the caller for now: `interop/peers.py` takes it. Whether the library
 should take it, and how the harness would then probe, is recorded for 0.2
 in `spec/drafts/session-model-0.2.md`.
+
+Corrected on 10 December. The responder closes when the status it reports
+is `incompatible`; the requester closes on receiving it and returns the
+SessionClose it must send; a closed session refuses any further question;
+and a close that reaches a side already closed changes nothing, since
+closes may cross. A session closed this way keeps reporting
+`incompatible`. Property test: every set of three skills the answerer may
+hold, asked in one batch by either side; both sides close exactly when
+one is missing, only the requester produces the close, and neither side
+can ask again. It fails on the previous reference. The guarantee tests,
+the lattice review test and the probing example open a new session after
+each `incompatible`: the audit and the query budget belong to the
+responder's Standing Interest and span sessions, so their measurements
+are unchanged, and the probing example shows that closing costs the
+attacker one round trip and nothing more. The adapter no longer takes the
+transition. Four mutations.
 
 **E-20 — profile. What `overlaps` means on a scalar requirement.**
 `lead_commitment_eur` is a `money` attribute with `subject: requirement`:

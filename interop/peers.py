@@ -22,9 +22,9 @@ caller, `PyPeer` takes the choices below and nothing else:
   discarded, as the TypeScript implementation does (closes may cross);
 - a side whose session reaches `incompatible`, by answering or by being
   answered, closes it, and the requester sends the SessionClose (Section
-  17.2, table row `session_status reaches incompatible`). The reference
-  models the transition (`Session.fail_incompatible`) and leaves taking it
-  to its caller; nothing in the repository took it (E-19).
+  17.2, table row `session_status reaches incompatible`). Since E-19 the
+  reference Agent takes the transition itself and returns the close; the
+  adapter sends it.
 """
 
 from __future__ import annotations
@@ -61,7 +61,6 @@ from gidp.vocab import (  # noqa: E402
     CloseReason,
     ConsentAction,
     Feature,
-    SessionStatus,
     Surface,
 )
 
@@ -270,16 +269,9 @@ class PyPeer:
             else:
                 self._answered(out, response)
         elif isinstance(m, CompatibilityResponse):
-            agent.receive_compatibility_response(m, self.sent.get(m.request_ref))
-            if self._incompatible(m):
-                self.session.fail_incompatible()
-                out.append(
-                    SessionClose(
-                        session_id=self.session.session_id,
-                        reason=CloseReason.INCOMPATIBLE,
-                        expires_at=datetime.now(UTC) + timedelta(minutes=15),
-                    )
-                )
+            close = agent.receive_compatibility_response(m, self.sent.get(m.request_ref))
+            if close is not None:
+                out.append(close)
         elif isinstance(m, DisclosureRequest):
             if hold:
                 self.held_disclosures[m.request_id] = m
@@ -308,18 +300,11 @@ class PyPeer:
         elif isinstance(m, SessionClose):
             self.session.record_close(m)
 
-    def _incompatible(self, response: Any) -> bool:
-        return (
-            getattr(response, "session_status", None) is SessionStatus.INCOMPATIBLE
-            or self.session.status() is SessionStatus.INCOMPATIBLE
-        )
-
     def _answered(self, out: list, response: Any) -> None:
-        """Send a compatibility answer; an answer that reports `incompatible`
-        closes this side's session (the requester sends the close)."""
+        """Send a compatibility answer. One that reports `incompatible` has
+        already closed this side's session in the Agent (E-19); the
+        requester sends the close."""
         out.append(response)
-        if isinstance(response, CompatibilityResponse) and self._incompatible(response):
-            self.session.fail_incompatible()
 
     def op_held(self, cmd, out, notes):
         rid = cmd["request_id"]

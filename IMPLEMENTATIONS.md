@@ -88,7 +88,8 @@ its declared candidates (E-24), and supports the 0.2 desired claims
   the format and the reference; a profile whose meaning on a scalar
   requirement was left to code, now declared in the manifest; a Handoff
   that could not mark a level as unevidenced, now decided for 0.2; an
-  `incompatible` transition the reference leaves to its caller; and a
+  `incompatible` transition the reference left to its caller, since
+  taken by the reference; and a
   session expiry that 0.1 names without a field. The exploration
   verticals found two defects, one in each implementation, both
   corrected, and three questions for the profile format: declared

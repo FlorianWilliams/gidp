@@ -17,6 +17,7 @@ that informs.
 from __future__ import annotations
 
 import sys
+from itertools import count
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -30,6 +31,7 @@ from gidp.objects import (  # noqa: E402
     DisclosurePolicy,
     StandingInterest,
 )
+from gidp.session import Phase  # noqa: E402
 from gidp.vocab import (  # noqa: E402
     Authority,
     AuthorityValue,
@@ -39,6 +41,7 @@ from gidp.vocab import (  # noqa: E402
 )
 
 SECRET_THRESHOLD = 80_000_000
+SESSIONS = count(1)
 LINE = "-" * 78
 
 
@@ -70,7 +73,16 @@ def build_responder(budget: int) -> Agent:
 
 
 def probe(attacker: Agent, target: Agent, low: int, high: int) -> ClaimResult:
-    """Ask one claim: is a transaction within [low, high] compatible?"""
+    """Ask one claim: is a transaction within [low, high] compatible?
+
+    An `incompatible` closes the session (Section 17.2), so the attacker
+    opens a new one and goes on. Closing costs it one round trip; the query
+    budget, held by the responder across sessions, is what bounds it."""
+    if attacker.session is None or attacker.session.phase is Phase.CLOSED:
+        opened = attacker.open_session(
+            f"probe-session-{next(SESSIONS)}", purpose="strategic_transaction"
+        )
+        attacker.confirm_accept(target.handle_session_open(opened))
     request = attacker.ask(
         [
             Claim(
@@ -134,9 +146,6 @@ def main() -> None:
         attacker = Agent(
             ref="agent:opaque:attacker", standing_interest=attacker_interest
         )
-        opened = attacker.open_session("probe-session", purpose="strategic_transaction")
-        accept = target.handle_session_open(opened)
-        attacker.confirm_accept(accept)
 
         lo, hi, queries, trace = bisect(attacker, target, 0, 200_000_000, precision)
 

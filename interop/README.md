@@ -109,8 +109,9 @@ leaves a duty to its caller, the adapter takes it, and the choices are
 listed in the module docstring: the initiator emits its Opportunity on
 qualification, with `structure` set to the purpose; a refused incoming
 object closes the session `unsupported`; objects after a close are
-discarded; a session that reaches `incompatible` is closed, and the
-requester sends the SessionClose (E-19).
+discarded. A session that reaches `incompatible` was closed by the
+adapter until E-19; the reference Agent now closes it and returns the
+SessionClose the requester sends.
 
 The TypeScript peer (`impl-ts/interop/peer.ts`) uses the system clock, and
 under a profile with joint predicates it is deployed with coarsening off
