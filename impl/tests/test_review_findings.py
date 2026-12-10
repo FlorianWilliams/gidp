@@ -242,12 +242,15 @@ def test_a_never_dependency_leaves_no_trace_at_all():
     assert "board_vote_on_divestment" not in opportunity.model_dump_json()
 
 
-def test_a_never_attribute_is_declined_rather_than_evaluated():
+def test_a_never_attribute_is_not_evaluated_and_answered_as_one_not_held():
+    """S-23, as the 0.2 draft corrects it (R-10): `declined` told the
+    querent the key existed, which Section 10.3 forbids; the answer is the
+    one an attribute not held receives."""
     a, b = _pair()
     b.standing_interest.disclosure_policy.attributes["threshold"] = _never()
     response = _exchange(a, b, [Claim(key="threshold", operator=ClaimOperator.OVERLAPS,
                                       value={"min": 0, "max": 100})])
-    assert response.results[0].result is ClaimResult.DECLINED
+    assert response.results[0].result is ClaimResult.UNKNOWN
 
 
 # ---------------------------------------------------------------------------

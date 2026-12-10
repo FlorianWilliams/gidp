@@ -9,9 +9,9 @@ companion note argues, is also the reason the oracle leaks:
 
     A responder MUST NOT answer `compatible` where its values make the claim
     false, and MUST NOT answer `incompatible` where its values make the claim
-    true. A responder MAY replace either truthful answer with
-    `conditionally_compatible`, `unknown` or `declined` in order to limit
-    inference. These are the only permitted deviations.
+    true. A responder MAY replace a truthful `compatible` with
+    `conditionally_compatible`, `unknown` or `declined`, and MAY replace a
+    truthful `incompatible` with `unknown` or `declined`.
 
 ``coarsen`` below implements that rule and only that rule: it can never turn
 a false claim into `compatible`.
@@ -56,7 +56,11 @@ DEPENDENCY_KEYS = ("provides", "requires", "conditional_on", "excludes")
 
 
 def evaluate_claim(
-    standing_interest: StandingInterest, claim: Claim, accepted_set: bool = False
+    standing_interest: StandingInterest,
+    claim: Claim,
+    accepted_set: bool = False,
+    *,
+    bounds_exclusive: bool = False,
 ) -> LocalEvaluation:
     """Evaluate one claim against private values.
 
@@ -71,13 +75,25 @@ def evaluate_claim(
     cls = standing_interest.class_of(claim.key)
     evaluation_only = cls.surface is Surface.LOCAL
     if not cls.evaluable:
-        return LocalEvaluation(None, claim.key, True, permitted=False)
+        # Section 10.3: no object may reflect a `never` attribute, not even
+        # as the bare fact that something is withheld. It is answered as an
+        # attribute this Agent does not hold (review of the 0.2 draft, R-10).
+        return LocalEvaluation(None, claim.key, True)
 
     if value is None:
         return LocalEvaluation(None, claim.key, evaluation_only)
 
     taxonomy = standing_interest.interest.taxonomies.get(claim.key, {})
-    truth = _apply(claim.operator, value, claim.value, taxonomy, accepted_set)
+    if claim.operator is ClaimOperator.OVERLAPS and bounds_exclusive:
+        # Every band is open, asked or held. A held point stays a point
+        # (_overlaps), and the floor or ceiling a shape makes of it keeps
+        # that point in effect: against an open asked band, whether the
+        # held bound belongs to it changes no answer.
+        truth = _overlaps(
+            value, claim.value, asked_closed=False, private_closed=False
+        )
+    else:
+        truth = _apply(claim.operator, value, claim.value, taxonomy, accepted_set)
     return LocalEvaluation(truth, claim.key, evaluation_only)
 
 
@@ -96,7 +112,8 @@ def _evaluate_dependency(
     cls = standing_interest.class_of(claim.key)
     evaluation_only = cls.surface is Surface.LOCAL
     if not cls.evaluable:
-        return LocalEvaluation(None, claim.key, True, permitted=False)
+        # As an attribute not held (Section 10.3; R-10).
+        return LocalEvaluation(None, claim.key, True)
 
     if not held:
         # Nothing held: the Agent cannot determine the answer, and Section
@@ -105,6 +122,10 @@ def _evaluate_dependency(
 
     truth = _apply(claim.operator, held, claim.value)
     return LocalEvaluation(truth, claim.key, evaluation_only)
+
+
+def _composite(value: Any) -> bool:
+    return isinstance(value, (list, tuple, set, dict))
 
 
 def _upward(values: Any, taxonomy: dict[str, str]) -> set:
@@ -153,7 +174,22 @@ def _apply(
     that discloses nothing and stays available (SPEC-ISSUES S-13).
     """
     if operator is ClaimOperator.EQUALS:
-        return private == asked
+        # Section 14.2 (0.2): `equals` compares two scalars. Unequal values
+        # are `incompatible` only when both are scalars and neither lies
+        # above the other in the holder's hierarchy; over a set, a range or
+        # related places the claim has no defined answer, and a false
+        # `incompatible` would close the session (review of the 0.2 draft,
+        # R-13).
+        if private == asked:
+            return True
+        if _composite(private) or _composite(asked):
+            return None
+        if taxonomy and isinstance(private, Hashable) and isinstance(asked, Hashable) and (
+            _descends(asked, {private}, taxonomy)
+            or _descends(private, {asked}, taxonomy)
+        ):
+            return None
+        return False
 
     if operator is ClaimOperator.INTERSECTS:
         left = private if isinstance(private, (list, set, tuple)) else [private]
@@ -201,7 +237,13 @@ def _apply(
     raise ValueError(f"unknown operator {operator!r}")
 
 
-def _overlaps(private: Any, asked: Any) -> bool | None:
+def _overlaps(
+    private: Any,
+    asked: Any,
+    *,
+    asked_closed: bool = True,
+    private_closed: bool = True,
+) -> bool | None:
     """Is a private value or range compatible with the asked range?
 
     ``asked`` is ``{"min": x, "max": y}`` or a named bucket the profile
@@ -231,11 +273,35 @@ def _overlaps(private: Any, asked: Any) -> bool | None:
     ):
         return None
 
-    if a_min is not None and p_max is not None and p_max < a_min:
+    # A manifest may declare an attribute's bands exclusive (FORMAT.md,
+    # `bounds_exclusive`): a band's bounds then belong to it only when the
+    # band is closed. A held point is always closed.
+    asked_band = (a_min, a_max, asked_closed)
+    held_band = (p_min, p_max, private_closed if isinstance(private, dict) else True)
+    return _bands_meet(asked_band, held_band)
+
+
+def _bands_meet(*bands: tuple[Any, Any, bool]) -> bool:
+    """Whether intervals given as (min, max, closed) share a point; a None
+    bound is unbounded on that side."""
+    for low, high, closed in bands:
+        if low is not None and high is not None and (
+            low > high or (low == high and not closed)
+        ):
+            return False
+    lows = [(low, closed) for low, _, closed in bands if low is not None]
+    highs = [(high, closed) for _, high, closed in bands if high is not None]
+    if not lows or not highs:
+        return True
+    low = max(value for value, _ in lows)
+    high = min(value for value, _ in highs)
+    if low < high:
+        return True
+    if low > high:
         return False
-    if a_max is not None and p_min is not None and p_min > a_max:
-        return False
-    return True
+    return all(closed for value, closed in lows if value == low) and all(
+        closed for value, closed in highs if value == high
+    )
 
 
 def choose_result(

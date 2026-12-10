@@ -1,6 +1,6 @@
 {
   "scenario": "never-leaves-no-trace",
-  "notes": "A claim on a `never` attribute is declined rather than evaluated, and a `never` dependency produces no contingency marker at all, since a flag that exists only because of it would be a transmitted result produced from it (10.3).",
+  "notes": "A claim on a `never` attribute is not evaluated and receives the answer an attribute not held receives (`unknown` in the core; 0.2, after a review found that `declined` told the querent the key existed), and a `never` dependency produces no contingency marker at all, since a flag that exists only because of it would be a transmitted result produced from it (10.3).",
   "spec": [
     "10.3",
     "14.6",
@@ -73,7 +73,7 @@
       "expect_results": [
         {
           "claim_id": "c1",
-          "result": "declined"
+          "result": "unknown"
         }
       ],
       "forbid_substrings": [

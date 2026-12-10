@@ -109,6 +109,9 @@ def _pair() -> tuple[Agent, Agent]:
     opened = a.open_session("s-1", purpose="test")
     accept = b.handle_session_open(opened)
     a.confirm_accept(accept)
+    # These tests set results directly, without a CompatibilityResponse; the
+    # initiator then needs the report it would have carried (Section 14.6).
+    a.session.peer_status = SessionStatus.POTENTIALLY_COMPATIBLE
     return a, b
 
 
@@ -632,6 +635,8 @@ def test_a_principal_may_refuse_a_disclosure_and_it_looks_like_any_refusal():
 
     a, b = _pair()
     request = a.request_disclosure("identity", purpose="test")
+    provisional = b.handle_disclosure_request(request)
+    assert provisional.status is DisclosureStatus.PENDING_PRINCIPAL_APPROVAL
     response = b.principal_answers_disclosure(request, granted=False)
     assert response.status is DisclosureStatus.DECLINED
     assert response.value is None

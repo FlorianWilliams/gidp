@@ -22,9 +22,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_conformance import _interest  # noqa: E402
 
 from gidp.agent import Agent  # noqa: E402
-from gidp.objects import Claim, ConditionalInterest, DisclosurePolicy  # noqa: E402
+from gidp.objects import (  # noqa: E402
+    Claim,
+    ConditionalInterest,
+    DisclosureClass,
+    DisclosurePolicy,
+)
 from gidp.profile import cell_edges, shape_of  # noqa: E402
-from gidp.vocab import ClaimOperator, SessionStatus  # noqa: E402
+from gidp.vocab import ClaimOperator, SessionStatus, Surface  # noqa: E402
 from tools.validate_profile import validate_manifest  # noqa: E402
 
 PROFILES = Path(__file__).resolve().parents[2] / "profiles"
@@ -154,10 +159,13 @@ SAMPLE_VALUES = {
         "seniority": "senior",
         "location": ["france"],
         "work_mode": ["hybrid"],
+        "salary_eur": 70000,
     },
     "gidp.profile.procurement": {
         "category": ["electronics"],
         "delivery_region": ["france"],
+        "annual_volume_units": {"min": 0, "max": 9999},
+        "unit_price_eur_cents": 499,
     },
 }
 
@@ -231,6 +239,11 @@ def _agent_from_manifest(name: str, manifest: dict) -> Agent:
         ),
         profiles={profile_id: manifest},
     )
+    # Every budgeted attribute holds a value the budget can model, under a
+    # role, or no session under the profile opens (Section 24.3, R-04).
+    roles = manifest["profile"].get("roles")
+    if roles:
+        agent.profile_roles[profile_id] = roles[0]
     return agent
 
 
@@ -634,7 +647,14 @@ def test_a_point_predicate_is_asked_only_at_its_declared_candidates(role):
             for n, amount in enumerate(questions):
                 asker = _agent_from_manifest(f"Q{n}", manifest)
                 asker.profile_roles[manifest["profile"]["id"]] = other
-                asker.standing_interest.interest.conditions.pop(key, None)
+                # The asker holds a value of its own, which these questions
+                # never consult (a budgeted attribute must hold one, R-04).
+                asker.standing_interest.interest.conditions[key] = (
+                    edges[0] if other == "candidate" else edges[1] - 1
+                )
+                asker.standing_interest.disclosure_policy.attributes[key] = (
+                    DisclosureClass(surface=Surface.SESSION)
+                )
                 responder.session = None
                 responder_accept = responder.handle_session_open(
                     asker.open_session(f"s-{held}-{n}", purpose="t",

@@ -466,6 +466,8 @@ def _lead_answer(manifest, role, value, band) -> ClaimResult:
     if role is not None:
         responder.profile_roles[profile_id] = role
         asker.profile_roles[profile_id] = "follower" if role == "round" else "round"
+    else:
+        responder.profile_roles.pop(profile_id, None)
     responder.standing_interest.interest.conditions.update(
         dict(SAMPLE_VALUES[profile_id], lead_commitment_eur=value)
     )
@@ -567,6 +569,7 @@ def test_an_unevidenced_level_is_treated_as_absent_and_signalled(first):
         b.session.results["domain"] = ClaimResult.COMPATIBLE
         b.session.qualify()
         b.evidence_verifier = lambda level, ref: ref.startswith("mandate:verified:")
+        b.granted_handoff_targets.add("urn:x")  # the consent 14.7 requires
         message = Handoff(
             session_id=b.session.session_id,
             target=HandoffTarget(kind=HandoffKind.PROTOCOL, protocol_ref="urn:x"),

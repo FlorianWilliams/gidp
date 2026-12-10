@@ -1,0 +1,84 @@
+{
+  "scenario": "co-investment-range-outside-model-initiator",
+  "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
+  "spec": [
+    "24.3",
+    "21.1"
+  ],
+  "notes": "The same range held by the follower, which opens: the configuration error is raised before the SessionOpen is sent (Section 24.3).",
+  "setup": {
+    "A": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 15000,
+          "max": 49999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 250000,
+          "max": 999999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "co_investment"
+      },
+      "expect_configuration_error": [
+        "A"
+      ],
+      "expect_transcript_types": []
+    }
+  ]
+}

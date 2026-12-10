@@ -1,7 +1,7 @@
 [project]
 name = "gidp-reference"
-version = "0.1.2"
-description = "Reference implementation of Graduated Interest Disclosure (GIDP) 0.1"
+version = "0.2.0.dev0"
+description = "Reference implementation of Graduated Interest Disclosure (GIDP) 0.2 draft"
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.0"]
 license = "Apache-2.0"

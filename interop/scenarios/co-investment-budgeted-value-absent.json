@@ -1,0 +1,85 @@
+{
+  "scenario": "co-investment-budgeted-value-absent",
+  "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
+  "spec": [
+    "24.3",
+    "21.1"
+  ],
+  "notes": "The round holds no lead commitment, an attribute the profile budgets. The budget's hypothesis space holds values, not their absence, so the responder raises a configuration error before replying to the open (Section 24.3).",
+  "setup": {
+    "A": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 100000,
+          "max": 499999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 250000,
+          "max": 999999
+        }
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "co_investment"
+      },
+      "expect_configuration_error": [
+        "B"
+      ],
+      "expect_transcript_types": [
+        "SessionOpen"
+      ]
+    }
+  ]
+}

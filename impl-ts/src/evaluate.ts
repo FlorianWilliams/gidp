@@ -17,7 +17,8 @@ export function valueOf(i:Interest,key:string):JSONValue|undefined{
  if(['conditional_on','provides','requires','excludes'].includes(key))return i[key as 'conditional_on'];
  return i.conditions[key];
 }
-export const identity=(p:Profile,k:string)=>k==='principal_identity'||!!p.attributes[k]?.identifying;
+// §10.6 (0.2): the core marks the three identity attributes its examples use; a profile may mark others.
+export const identity=(p:Profile,k:string)=>['principal_identity','principal_name','organisation_name'].includes(k)||!!p.attributes[k]?.identifying;
 // E-20: a value's shape comes from the manifest and the holder's role, never
 // from the value. A floor accepts its value and more, a ceiling its value and
 // less; the claim is answered against that set.
@@ -35,12 +36,24 @@ export function interval(v:unknown):[number,number]|undefined {
   if(typeof lo==='number'&&typeof hi==='number'&&!Number.isNaN(lo)&&!Number.isNaN(hi)&&lo<=hi)return[lo,hi];
  }return;
 }
+const meets=(...bands:[number,number,boolean][])=>{
+ if(bands.some(([l,h,c])=>l>h||(l===h&&!c)))return false;
+ const lo=Math.max(...bands.map(b=>b[0])),hi=Math.min(...bands.map(b=>b[1]));
+ if(lo!==hi)return lo<hi;
+ return bands.every(([l,h,c])=>(l!==lo&&h!==lo)||c);
+};
 const ancestor=(a:string,b:string,h:Record<string,string>)=>{const seen=new Set<string>();while(h[a]&&!seen.has(a)){seen.add(a);a=h[a];if(a===b)return true;}return false;};
 export function truthful(c:Claim,held:JSONValue|undefined,p:Profile,h:Record<string,string>={}):Result{
  const attr=p.attributes[c.key];
  if(held===undefined)return attr?.absent_means??'unknown';
  if(attr&&!attr.operators.includes(c.operator))return'unknown';
- if(c.operator==='equals')return canonical(c.value)===canonical(held)?'compatible':'incompatible';
+ // §14.2 (0.2): equals compares two scalars; over a set, a range or related places of the holder's hierarchy it has no defined answer.
+ if(c.operator==='equals'){
+  if(canonical(c.value)===canonical(held))return'compatible';
+  if(typeof c.value==='object'||typeof held==='object')return'unknown';
+  if(typeof c.value==='string'&&typeof held==='string'&&(ancestor(c.value,held,h)||ancestor(held,c.value,h)))return'unknown';
+  return'incompatible';
+ }
  if(c.operator==='intersects'){
   if(!Array.isArray(c.value)||c.value.some(x=>typeof x==='object')||(typeof held==='object'&&!Array.isArray(held)))return'unknown';
   const values=Array.isArray(held)?held:[held];let narrower=false;
@@ -55,7 +68,8 @@ export function truthful(c:Claim,held:JSONValue|undefined,p:Profile,h:Record<str
  if(c.operator==='overlaps'){
   const a=interval(c.value);let b=interval(held);
   if(!a||!b||typeof c.value!=='object')return'unknown';
-  const overlap=attr?.bounds_exclusive?Math.max(a[0],b[0])<Math.min(a[1],b[1]):Math.max(a[0],b[0])<=Math.min(a[1],b[1]);
+  // bounds_exclusive (profile format): a band's bounds do not belong to it; a held point, and the floor or ceiling its shape makes of it, keep the point.
+  const overlap=attr?.bounds_exclusive?meets([a[0],a[1],false],[b[0],b[1],attr.type!=='range']):Math.max(a[0],b[0])<=Math.min(a[1],b[1]);
   return overlap?'compatible':'incompatible';
  }
  // A joint predicate's point form (profile format): is this one candidate value inside the holder's own value?
@@ -90,9 +104,11 @@ export function granularity(c:Claim,p:Profile):boolean{
  if(c.operator!=='overlaps')return true;
  const r=interval(c.value);return !!r&&r[0]<=r[1]&&edge(r[0])&&edge(r[1]+1);
 }
-export function privateFragment(i:Interest,candidate:JSONValue,trust:string[]=[]):boolean{
- const keys=new Set([...Object.keys(i.conditions),'conditional_on','provides','requires','excludes']);
- const secrets=[...keys].filter(k=>parseClass(policyOf(i,k,trust)).surface==='local').map(k=>canonical(valueOf(i,k)));
- const visit=(x:JSONValue):boolean=>secrets.includes(canonical(x))||(Array.isArray(x)?x.some(visit):!!x&&typeof x==='object'&&Object.values(x).some(visit));
- return visit(candidate);
+// §14.3 (0.2, after a review found the two implementations read "contains" differently): a claim on an attribute the requester holds as local or gated may not name a value the requester holds for it, as the whole value or as one of the exact values it pins: a scalar, an element of a list, a degenerate range.
+const points=(v:JSONValue|undefined):string[]=>Array.isArray(v)?v.flatMap(points):v&&typeof v==='object'?((v as any).min!==undefined&&(v as any).min===(v as any).max?[canonical((v as any).min)]:[]):v===undefined?[]:[canonical(v)];
+export function privateFragment(i:Interest,key:string,candidate:JSONValue,trust:string[]=[]):boolean{
+ const held=valueOf(i,key);if(held===undefined||(Array.isArray(held)&&!held.length&&!(key in i.conditions)))return false;
+ const c=parseClass(policyOf(i,key,trust));if(c.surface!=='local'&&c.gate==='none')return false;
+ if(canonical(candidate)===canonical(held))return true;
+ const mine=new Set(points(held));return points(candidate).some(p=>mine.has(p));
 }

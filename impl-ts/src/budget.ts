@@ -5,6 +5,8 @@ import {canonical,clone} from './types.ts';
 import type {JSONValue,Result} from './types.ts';
 interface Account {model:string;initial:number;remaining:JSONValue[];answers:number}
 interface Ledger {version:1;accounts:Record<string,Account>}
+// §24.3: a value the declared model cannot hold is a configuration error, raised to the operator and never answered.
+export class ConfigurationError extends Error {constructor(message:string){super(message);this.name='ConfigurationError';}}
 export class BudgetStore {
  path:string;
  constructor(path:string){this.path=path;mkdirSync(dirname(path),{recursive:true});}
@@ -26,13 +28,13 @@ export class BudgetStore {
    if([...partitions.values()].some(xs=>Math.log2(a.initial/xs.length)>bits+1e-12))return{result:'declined',reason:'§24.3: worst-case information budget'};
    const result=actual(),remaining=partitions.get(result);
    // Actual secret outside the public model is a configuration fault, never a reset.
-   if(!remaining)return{result:'declined',reason:'D07: observed result outside model'};
+   if(!remaining)throw new ConfigurationError(`§24.3: ${key}: the held value gives an answer no declared hypothesis gives`);
    data.accounts[id]={...a,remaining,answers:a.answers+1};
    const temp=this.path+'.next';const f=openSync(temp,'w',0o600);
    try{writeFileSync(f,JSON.stringify(data));fsyncSync(f);}finally{closeSync(f);}
    renameSync(temp,this.path);const d=openSync(dirname(this.path),'r');try{fsyncSync(d);}finally{closeSync(d);}
    return{result};
-  }catch{return{result:'declined',reason:'D08: ledger failure; fail closed'};}
+  }catch(e){if(e instanceof ConfigurationError)throw e;return{result:'declined',reason:'D08: ledger failure; fail closed'};}
   finally{closeSync(fd);unlinkSync(lock);}
  }
 }

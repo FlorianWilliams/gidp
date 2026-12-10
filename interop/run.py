@@ -102,6 +102,7 @@ class Run:
         self.checks: list[tuple[int, str, bool, Any, Any]] = []
         self.problems: list[str] = []
         self.withheld: dict[str, tuple[str, dict[str, Any]]] = {}
+        self.configuration_errors: list[str] = []
         self.last_held_ask: tuple[str, str] | None = None
         self.last_disclosure: tuple[str, str, bool] | None = None
         self.profile_id = scenario.get("profile", "core")
@@ -135,6 +136,10 @@ class Run:
         self, role: str, cmd: dict[str, Any], deliver: bool = True
     ) -> dict[str, Any]:
         reply = self.peers[role].call(cmd)
+        if reply.get("configuration_error"):
+            # Section 24.3: the peer raised a configuration error to its
+            # operator; what it emitted, if anything, is still checked.
+            self.configuration_errors.append(role)
         if reply.get("error"):
             raise RuntimeError(f"{self.peers[role].name} {cmd['op']}: {reply['error']}")
         for note in reply.get("notes", []):
@@ -230,7 +235,22 @@ class Run:
             if action is None:
                 continue
             spec = step[action] if isinstance(step[action], dict) else {}
+            raised = len(self.configuration_errors)
             getattr(self, "step_" + action)(n, step, spec)
+            if "expect_configuration_error" in step:
+                self.check(
+                    n,
+                    "configuration errors raised",
+                    step["expect_configuration_error"],
+                    self.configuration_errors[raised:],
+                )
+            if "expect_transcript_types" in step:
+                self.check(
+                    n,
+                    "message types on the wire",
+                    step["expect_transcript_types"],
+                    [m["type"] for _, m in self.transcript],
+                )
 
     def _expect_error(self, step, spec) -> bool:
         return bool(step.get("expect_error") or spec.get("expect_error"))
@@ -248,8 +268,11 @@ class Run:
             },
         )
         if not reply["ok"]:
-            self.check(n, "open", "emitted", reply.get("refused"), False)
+            if not reply.get("configuration_error"):
+                self.check(n, "open", "emitted", reply.get("refused"), False)
             return
+        if "B" in self.configuration_errors:
+            return  # the responder raised to its operator and holds nothing
         opened = next(m for s, m in self.transcript if m["type"] == "SessionOpen")
         self.approve_if_held("B", opened["request_id"])
 

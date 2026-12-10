@@ -1,4 +1,4 @@
-import {BudgetStore} from './budget.ts';
+import {BudgetStore,ConfigurationError} from './budget.ts';
 import {validateWire} from './schema.ts';
 import {candidate,coarsen,exposure,granularity,held,hierarchy,identity,parseClass,policyOf,privateFragment,truthful,valueOf} from './evaluate.ts';
 import {canonical,clone,CORE,LEVELS,RESULTS,unique} from './types.ts';
@@ -92,6 +92,7 @@ export class Agent {
   this.active();if(this.interest.authority.PROBE===false)this.refuse('§16','PROBE denied');
   if(this.interest.authority.PROBE==='approval_required'&&!opts.approved)this.refuse('§16.1','Opening requires a local Principal decision');
   const profile=this.profiles.get(opts.profile??this.options.profile?.profile.id??'core');if(!profile)this.refuse('§21','Unknown profile');
+  this.checkBudget(profile);
   const sid=opts.session_id??this.idFor('session');if(this.sessions.has(sid))this.refuse('§17.2','Session identifier already used');
   const s=this.baseSession(sid,peer,this.id,opts.purpose,profile,this.bus.now()+3600000,opts.max_depth??'session');
   const m:Open={...this.envelope('SessionOpen',s),request_id:this.idFor('request'),initiator:this.id,purpose:opts.purpose,max_depth:s.depth,profile:profile.profile.id,features:opts.features??this.options.features??['dependency_primitives'],...(opts.projection_ref?{projection_ref:opts.projection_ref}:{}),...(opts.trust_context?{trust_context:clone(opts.trust_context)}:{})};
@@ -102,7 +103,7 @@ export class Agent {
   const s=this.session(id);this.ensure(s);
   if(!allowedProbe.has(this.state(s)))this.refuse('§13','Claims require SessionAccept');
   if(this.interest.authority.PROBE===false||(this.interest.authority.PROBE==='approval_required'&&!opts.approved))this.refuse('§16','Local PROBE not authorized');
-  for(const c of claims)if(privateFragment(this.interest,c.value,s.trust))this.refuse('§14.3 / D10','Candidate contains a local private value');
+  for(const c of claims)if(privateFragment(this.interest,c.key,c.value,s.trust))this.refuse('§14.3 / D10','Candidate contains a local private value');
   const r:Ask={...this.envelope('CompatibilityRequest',s,true),request_id:this.idFor('request'),claims:claims.map(c=>({...c,claim_id:c.claim_id??this.idFor('claim')})),allowed_results:opts.allowed_results??[...RESULTS]};
   const errors=validateWire(r,s.profile);if(errors.length)this.refuse('§14.3',errors.join('; '));
   this.recordClaims(s,r,this.id);this.register(s,r,true);this.send(s,r);return r;
@@ -222,8 +223,10 @@ export class Agent {
   const results=r.claims.map(c=>{
    const p=s.propositions.get(propositionKey(s.peer,c.claim_id))!;let result:Result='declined';let requires:string[]=[];
    const cls=policyOf(this.interest,c.key,s.trust);
-   if(this.interest.authority.PROBE!==false&&approval!==false&&cls!=='never'&&(!identity(s.profile,c.key)||(this.interest.authority.INTRODUCE!==false&&this.hasGrant(s,this.id,'reveal_identity',c.key)))){
-    if(['provides','requires','conditional_on'].includes(c.key)&&!s.features.includes('dependency_primitives'))result='unknown';
+   if(this.interest.authority.PROBE!==false&&approval!==false&&(!identity(s.profile,c.key)||(this.interest.authority.INTRODUCE!==false&&this.hasGrant(s,this.id,'reveal_identity',c.key)))){
+    // §10.3: no object may reflect a never attribute, not even as something withheld: it is answered as an attribute not held.
+    if(cls==='never')result=coarsen(truthful(c,undefined,s.profile,{}),'session',r.allowed_results);
+    else if(['provides','requires','conditional_on'].includes(c.key)&&!s.features.includes('dependency_primitives'))result='unknown';
     else if(!granularity(c,s.profile))result='declined';
     else if(!candidate(c,s.profile))result='declined';
     else {
@@ -329,6 +332,7 @@ export class Agent {
    if(m.type==='SessionOpen'){
     if(s)throw new Refusal('§14','Session already exists');
     const profile=this.profiles.get(m.profile);
+    if(profile)this.checkBudget(profile); // §24.3: before anything is sent in reply.
     s=this.baseSession(m.session_id,from,from,m.purpose,profile??CORE,Date.parse(m.expires_at),m.max_depth);
     this.sessions.set(s.id,s);this.register(s,m,false);
     if(!profile||(m.projection_ref&&(!this.projections.get(m.projection_ref)?.active||this.projections.get(m.projection_ref)!.expires<=this.bus.now()))){this.close(s,'unsupported',m.request_id);return;}
@@ -409,11 +413,20 @@ export class Agent {
     return;
    }
   }catch(e){
+   if(e instanceof ConfigurationError)throw e; // Raised to the operator; nothing is sent.
    const rule=e instanceof Refusal?e.rule:'implementation';this.note('rejected',{type:m?.type,rule,message:e instanceof Error?e.message:String(e)});
    if(s&&s.phase!=='CLOSED')this.close(s,e instanceof Refusal&&e.message.includes('Expired')?'expired':'unsupported',('request_id' in (m??{}))?(m as Request).request_id:undefined);
    else if(m?.session_id&&m?.type!=='SessionClose'){
     const close:Wire={type:'SessionClose',version:'gidp/0.2',session_id:m.session_id,expires_at:new Date(this.bus.now()+300000).toISOString(),reason:'unsupported',...('request_id' in m?{request_ref:m.request_id}:{})};this.bus.send(this.id,from,close);
    }
+  }
+ }
+ // §24.3: every budgeted attribute must hold a value of the declared model before any session under the profile sends anything; checked per claim, whether a session goes on would depend on the value.
+ private checkBudget(profile:Profile){
+  if(!this.options.budget)return; // Without a durable store every budgeted claim is declined, whatever the value.
+  for(const key of Object.keys(profile.budget?.bits_per_attribute??{})){
+   const v=valueOf(this.interest,key),domain=this.options.budgetDomains?.[key];
+   if(v===undefined||!domain?.some(h=>canonical(h)===canonical(v)))throw new ConfigurationError(`§24.3: ${key}: the Standing Interest holds ${v===undefined?'no value':'a value'} the budget of ${profile.profile.id} cannot model`);
   }
  }
  private targetRef(target:Handoff['target']):string {return target.kind==='protocol'?target.protocol_ref??'':`binding:${target.kind}`;}

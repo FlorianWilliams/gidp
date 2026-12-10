@@ -21,7 +21,7 @@ from itertools import count
 from typing import Any
 from uuid import uuid4
 
-from .auditing import DisclosureAudit, ProfileBudget
+from .auditing import BudgetDomainError, DisclosureAudit, ProfileBudget
 from .evaluation import LocalEvaluation, choose_result, evaluate_claim
 from .objects import (
     Claim,
@@ -42,11 +42,12 @@ from .objects import (
 )
 from .policy import (
     IDENTITY_ATTRIBUTES,
+    TRUSTED_NETWORK_MEMBER,
     SessionConsents,
     effective_depth,
     evaluate_disclosure,
 )
-from .session import ProtocolError, Session
+from .session import Phase, ProtocolError, Session
 from .vocab import (
     CONSENT_ACTION_AUTHORITY,
     PROFILE_CORE,
@@ -138,16 +139,30 @@ class Agent:
     #: Section 14.7: target references covered by a granted `handoff`
     #: consent in this session.
     handoff_consents: set[str] = field(default_factory=set)
+    #: Section 14.7: target references this Agent granted a `handoff`
+    #: consent for in this session; a Handoff to any other is refused.
+    granted_handoff_targets: set[str] = field(default_factory=set)
     #: Verifies a delegation reference carried in a Handoff for one level
     #: (Section 20). None verifies nothing: every carried level is then
     #: unevidenced to this Agent (E-16).
     evidence_verifier: Callable[[Authority, str], bool] | None = None
+    #: What this Agent knows about its peers by means outside GIDP (Section
+    #: 20). `trusted_network_member` means the peer belongs to the trust
+    #: domain a `network` surface names (Section 10.1); without it, no
+    #: `network` attribute is disclosed (16.3).
+    trust_properties: set[str] = field(default_factory=set)
     _consent_actions: dict[str, tuple[ConsentAction, list[str]]] = field(
         default_factory=dict
     )
     #: Section 16.3: compatibility requests held while PROBE is
     #: `approval_required` and the Principal has not decided.
     _held_probes: dict[str, CompatibilityRequest] = field(default_factory=dict)
+    #: The `allowed_results` of the request being answered (Section 14.3);
+    #: None outside one.
+    _allowed: frozenset[ClaimResult] | None = None
+    #: Section 14.4: disclosure requests answered `pending_principal_approval`
+    #: and awaiting the Principal's decision, by request_id.
+    _pending_disclosures: dict[str, DisclosureRequest] = field(default_factory=dict)
     audit: list[AuditEntry] = field(default_factory=list)
     queries_answered: int = 0
     #: Retention modes this Agent can enforce on what it receives.
@@ -164,13 +179,20 @@ class Agent:
     #: Profile manifests this Agent implements, by profile id (Section 21,
     #: profiles/FORMAT.md). `core` is always implemented and is not listed.
     profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
-    #: The budget each profile declares, one ledger per (profile, Standing
-    #: Interest): a new session or a new counterparty does not reset it
-    #: (Section 24.3; E-18). Held in memory; a deployment that restarts or
-    #: replicates the Agent must persist and share it.
+    #: The budget each profile declares, by (profile, Standing Interest),
+    #: over the ledgers below: a new session, a new counterparty or another
+    #: profile does not reset them (Section 24.3; E-18, R-08). Held in
+    #: memory; a deployment that restarts or replicates the Agent must
+    #: persist and share them.
     profile_budgets: dict[tuple[str, str], ProfileBudget] = field(
         default_factory=dict
     )
+    #: The ledgers themselves, one per Standing Interest whatever the
+    #: profile (Section 24.3; R-08): the posterior and the model of each
+    #: budgeted attribute, shared by every profile budget of the interest.
+    budget_ledgers: dict[
+        str, tuple[dict[str, set[int]], dict[str, tuple[tuple[Any, ...], float]]]
+    ] = field(default_factory=dict)
     #: The side this Agent takes under each profile that declares roles
     #: (FORMAT.md `profile.roles`; E-20), by profile id. Configuration, like
     #: the profile itself: an attribute's shape may depend on it.
@@ -190,6 +212,9 @@ class Agent:
     def _authority(self, level: Authority) -> AuthorityValue:
         return self.standing_interest.authority.value(level)
 
+    def _in_trust_domain(self) -> bool:
+        return TRUSTED_NETWORK_MEMBER in self.trust_properties
+
     # -- session establishment --------------------------------------------
 
     def _start_session_state(self) -> None:
@@ -198,8 +223,10 @@ class Agent:
         when the same Agent instance serves both."""
         self.consents = SessionConsents()
         self.handoff_consents = set()
+        self.granted_handoff_targets = set()
         self._consent_actions = {}
         self._held_probes = {}
+        self._pending_disclosures = {}
 
     def open_session(
         self,
@@ -215,6 +242,7 @@ class Agent:
             raise ProtocolError(
                 f"profile {profile!r} is not implemented by this Agent (Section 21)"
             )
+        self.check_budget_configuration(profile)
         self._start_session_state()
         self.session = Session(
             session_id=session_id,
@@ -250,6 +278,10 @@ class Agent:
                 expires_at=_soon(),
             )
 
+        # Section 24.3: a value the budget cannot model is a configuration
+        # error, raised before anything is sent in reply, so that no answer,
+        # refusal or silence of this session depends on it.
+        self.check_budget_configuration(message.profile)
         depth = effective_depth(message.max_depth, Surface.SESSION)
         # Section 14.1: SessionAccept carries the features supported on both
         # sides, which is the intersection of the two sets; it does not echo
@@ -285,6 +317,41 @@ class Agent:
         )
         return accept
 
+    def check_budget_configuration(self, profile: str) -> None:
+        """Raise BudgetDomainError when a budgeted attribute of the profile
+        holds no value, or one outside the hypothesis space the manifest
+        declares (Section 24.3; review of the 0.2 draft, R-04).
+
+        Called before a session under the profile sends anything, and
+        callable when the Standing Interest is loaded. Checked claim by
+        claim instead, the error would surface at the first question that
+        reaches the attribute, and whether the session then goes on, goes
+        silent or is refused would depend on the value."""
+        manifest = self.profiles.get(profile)
+        if not manifest:
+            return
+        from .profile import budgeted_bits, hypothesis_space
+
+        role = self.profile_roles.get(profile)
+        for key in budgeted_bits(manifest):
+            value = self.standing_interest.interest.conditions.get(key)
+            space = hypothesis_space(manifest, key, role)
+            _, models = self.budget_ledgers.get(self.standing_interest.id, ({}, {}))
+            known = models.get(key)
+            if known is not None and known != (tuple(space), budgeted_bits(manifest)[key]):
+                raise BudgetDomainError(
+                    f"{key}: the profile {profile!r} budgets it under another "
+                    "model than the ledger this Standing Interest already "
+                    "holds; one ledger per Standing Interest (24.3)"
+                )
+            if value is None or value not in space:
+                raise BudgetDomainError(
+                    f"{key}: the Standing Interest holds "
+                    f"{'no value' if value is None else 'a value'} the profile "
+                    f"{profile!r} budget cannot model; fix the configuration "
+                    "before any session under it (24.3)"
+                )
+
     def _note_own_dependencies(self) -> None:
         """Hand the session this side's dependencies and a way to ask, when
         the Opportunity is built, how far its Disclosure Policy lets them
@@ -301,6 +368,7 @@ class Agent:
                 "conditional_on",
                 self.session.max_depth,
                 self.consents,
+                in_trust_domain=self._in_trust_domain(),
             )
             return "transmit" if decision.permitted else "withhold"
 
@@ -328,12 +396,17 @@ class Agent:
         key = (profile, self.standing_interest.id)
         if key not in self.profile_budgets:
             bits = budgeted_bits(manifest)
+            posterior, models = self.budget_ledgers.setdefault(
+                self.standing_interest.id, ({}, {})
+            )
             self.profile_budgets[key] = ProfileBudget(
                 space=lambda k: hypothesis_space(
                     manifest, k, self.profile_roles.get(profile)
                 ),
                 bits=bits,
                 answer=self._result_for,
+                posterior=posterior,
+                models=models,
             )
         return self.profile_budgets[key]
 
@@ -350,6 +423,35 @@ class Agent:
         """Evaluate a claim as this Agent answers it; the flag says whether
         the answer is exact (a joint predicate's point test)."""
         assert self.session is not None
+        if (
+            claim.key in ("provides", "requires", "conditional_on")
+            and Feature.DEPENDENCY_PRIMITIVES not in self.session.features
+        ):
+            # Section 19.1: these three need the feature. Without it the
+            # responder does not evaluate them: `unknown`, which asserts
+            # nothing (review of the 0.2 draft, R-14).
+            return LocalEvaluation(None, claim.key, True), False
+        spec = self._attribute_spec(claim.key)
+        if spec is not None:
+            # The manifest's attribute fields (FORMAT.md; Section 21.1: an
+            # implementation MUST take from the manifest everything it
+            # lists). An operator the attribute does not admit has no
+            # meaning over it: the truth cannot be determined.
+            cls = interest.class_of(claim.key)
+            evaluation_only = cls.surface is Surface.LOCAL
+            if interest.value_of(claim.key) is None or not cls.evaluable:
+                # A `never` attribute is answered as one not held (10.3).
+                # Nothing held: `absent_means` says what is answered,
+                # whatever the operator.
+                declined = spec.get("absent_means") == ClaimResult.DECLINED.value
+                return (
+                    LocalEvaluation(
+                        None, claim.key, evaluation_only, permitted=not declined
+                    ),
+                    False,
+                )
+            if claim.operator.value not in spec.get("operators", []):
+                return LocalEvaluation(None, claim.key, evaluation_only), False
         interest = self._held(interest, claim.key)
         predicate = self.session.joint_predicate_for(claim.key, claim.operator.value)
         if predicate is not None and predicate.value_form == "point":
@@ -362,7 +464,12 @@ class Agent:
                 "value": {"min": claim.value, "max": claim.value},
             })
             return evaluate_claim(interest, candidate), True
-        return evaluate_claim(interest, claim, self._accepts_narrower(claim.key)), False
+        return evaluate_claim(
+            interest,
+            claim,
+            self._accepts_narrower(claim.key),
+            bounds_exclusive=bool(spec and spec.get("bounds_exclusive")),
+        ), False
 
     def _check_desired(self, claims: list[Claim]) -> None:
         """A desired claim travels only where the feature is in force
@@ -376,6 +483,25 @@ class Agent:
                 f"claims {marked} are marked desired, and the session has not "
                 "agreed the desired_claims feature (14.1)"
             )
+
+    def _attribute_spec(self, key: str) -> dict[str, Any] | None:
+        """The session profile's declaration of an attribute, if any."""
+        assert self.session is not None
+        manifest = self.profiles.get(self.session.profile)
+        if not manifest:
+            return None
+        spec = manifest.get("attributes", {}).get(key)
+        return spec if isinstance(spec, dict) else None
+
+    def _identifying(self, key: str) -> bool:
+        """Section 10.6: `principal_identity`, and what the session's profile
+        marks `identifying` (FORMAT.md)."""
+        if key in IDENTITY_ATTRIBUTES:
+            return True
+        if self.session is None:
+            return False
+        spec = self._attribute_spec(key)
+        return bool(spec and spec.get("identifying"))
 
     def _accepts_narrower(self, key: str) -> bool:
         """Whether the session's profile types a general value of this
@@ -562,6 +688,15 @@ class Agent:
     def _answer_compatibility(
         self, request: CompatibilityRequest
     ) -> CompatibilityResponse:
+        self._allowed = frozenset(request.allowed_results)
+        try:
+            return self._answer_compatibility_within(request)
+        finally:
+            self._allowed = None
+
+    def _answer_compatibility_within(
+        self, request: CompatibilityRequest
+    ) -> CompatibilityResponse:
         assert self.session is not None
         self.session.note_compatibility()
         outcomes: list[ClaimOutcome] = []
@@ -595,7 +730,7 @@ class Agent:
                 # Section 18: a refusal implies nothing, and this one implies
                 # less than most, since an observer can reproduce the decision.
                 result = ClaimResult.DECLINED
-            elif claim.key in IDENTITY_ATTRIBUTES and (
+            elif self._identifying(claim.key) and (
                 claim.key not in self.consents.identity_revealed
                 or self._authority(Authority.INTRODUCE) is AuthorityValue.FALSE
             ):
@@ -677,7 +812,21 @@ class Agent:
         if over_budget:
             return choose_result(evaluation, decline=True)
         coarsen = evaluation.evaluation_only and evaluation.truth is True and not exact
-        return choose_result(evaluation, coarsen=coarsen)
+        return self._admitted(choose_result(evaluation, coarsen=coarsen))
+
+    def _admitted(self, result: ClaimResult) -> ClaimResult:
+        """Section 14.3: every result is a member of the request's
+        `allowed_results`, or `declined`. A result the requester did not
+        admit becomes `unknown` where that is admitted, which asserts
+        nothing (15.5), and `declined` otherwise. Applied inside the
+        decision function, so a profile budget measures the constrained
+        answer (review of the 0.2 draft, R-09)."""
+        allowed = self._allowed
+        if allowed is None or result in allowed or result is ClaimResult.DECLINED:
+            return result
+        if result is not ClaimResult.REQUIRES_DISCLOSURE and ClaimResult.UNKNOWN in allowed:
+            return ClaimResult.UNKNOWN
+        return ClaimResult.DECLINED
 
     def receive_compatibility_response(
         self,
@@ -769,14 +918,43 @@ class Agent:
         from .session import RECEIVED
 
         self.session.begin_disclosure(RECEIVED)
+        return self._answer_disclosure(request, approved=False)
+
+    def _answer_disclosure(
+        self, request: DisclosureRequest, *, approved: bool
+    ) -> DisclosureResponse:
+        """Answer a disclosure request, deciding in the order of Section 16.3.
+
+        Every row that can only refuse runs before the approval row, so that
+        a request no approval could satisfy is `declined` at once and never
+        held as `pending_principal_approval` (16.3, depth row). ``approved``
+        is the Principal's decision on this request; the rows run again in
+        full when it arrives, against the policy then in force (16.3).
+        """
+        assert self.session is not None
+        attribute = request.attribute
 
         if self._authority(Authority.DISCLOSE) is AuthorityValue.FALSE:
             # Section 18: an authority refusal is reported as 'declined',
             # never as the operational outcome 'unauthorized'.
             return self._declined(request, "DISCLOSE authority is false")
 
-        if request.attribute in IDENTITY_ATTRIBUTES and (
-            request.attribute not in self.consents.identity_revealed
+        decision = evaluate_disclosure(
+            self.standing_interest,
+            attribute,
+            self.session.max_depth,
+            self.consents,
+            in_trust_domain=self._in_trust_domain(),
+        )
+        if not decision.permitted and not (
+            decision.needs_consent or decision.needs_principal_approval
+        ):
+            # Audience, evaluation-only and depth rows: no approval can
+            # widen them.
+            return self._declined(request, decision.reason)
+
+        if self._identifying(attribute) and (
+            attribute not in self.consents.identity_revealed
             or self._authority(Authority.INTRODUCE) is AuthorityValue.FALSE
         ):
             # Section 10.6: the identity rules attach to the data, whatever
@@ -787,6 +965,11 @@ class Agent:
                 request, "identity attribute without reveal_identity consent"
             )
 
+        if self.standing_interest.value_of(attribute) is None:
+            # Section 14.4: a declined response MUST NOT indicate whether the
+            # attribute exists. Absence is therefore reported as a refusal.
+            return self._declined(request, "no value held")
+
         # Section 16.2: where a level is `approval_required`, the response
         # MUST be `pending_principal_approval`. Authority and the Disclosure
         # Policy are different axes (authority says whether this Agent may
@@ -794,60 +977,50 @@ class Agent:
         # need a decision), and an Agent that consulted only the gate would
         # silently ignore a Principal who said "ask me every time", for every
         # attribute that happens to carry no gate of its own.
-        if (
+        decided = approved or attribute in self.pre_approved
+        authority_wait = (
             self._authority(Authority.DISCLOSE) is AuthorityValue.APPROVAL_REQUIRED
-            and request.attribute not in self.pre_approved
-        ):
-            self._log("disclosure_pending", f"{request.attribute} (authority)")
+            and not decided
+        )
+        gate_wait = decision.needs_principal_approval and not decided
+        if authority_wait or gate_wait:
+            self._log(
+                "disclosure_pending",
+                f"{attribute} ({'authority' if authority_wait else 'gate'})",
+            )
+            self._pending_disclosures[request.request_id] = request
             return DisclosureResponse(
                 session_id=self.session.session_id,
                 request_ref=request.request_id,
-                attribute=request.attribute,
+                attribute=attribute,
                 status=DisclosureStatus.PENDING_PRINCIPAL_APPROVAL,
                 expires_at=_soon(),
             )
 
-        decision = evaluate_disclosure(
-            self.standing_interest,
-            request.attribute,
-            self.session.max_depth,
-            self.consents,
-        )
-
         if decision.needs_principal_approval:
-            if request.attribute in self.pre_approved:
-                self.consents.approved_attributes.add(request.attribute)
-                decision = evaluate_disclosure(
-                    self.standing_interest,
-                    request.attribute,
-                    self.session.max_depth,
-                    self.consents,
-                )
-            else:
-                self._log("disclosure_pending", request.attribute)
-                return DisclosureResponse(
-                    session_id=self.session.session_id,
-                    request_ref=request.request_id,
-                    attribute=request.attribute,
-                    status=DisclosureStatus.PENDING_PRINCIPAL_APPROVAL,
-                    expires_at=_soon(),
-                )
+            # The Principal decided on this instance (or approved the
+            # attribute in advance): the gate is satisfied for the session.
+            self.consents.approved_attributes.add(attribute)
+            decision = evaluate_disclosure(
+                self.standing_interest,
+                attribute,
+                self.session.max_depth,
+                self.consents,
+                in_trust_domain=self._in_trust_domain(),
+            )
 
         if not decision.permitted:
+            # The consent gate: the requester takes the consent path of
+            # Section 14.5; an approval does not stand in for a consent.
             return self._declined(request, decision.reason)
 
-        value = self.standing_interest.value_of(request.attribute)
-        if value is None:
-            # Section 14.4: a declined response MUST NOT indicate whether the
-            # attribute exists. Absence is therefore reported as a refusal.
-            return self._declined(request, "no value held")
-
-        self._log("disclosure_granted", f"{request.attribute} ({decision.reason})")
+        value = self.standing_interest.value_of(attribute)
+        self._log("disclosure_granted", f"{attribute} ({decision.reason})")
         return self._advance(
             DisclosureResponse(
                 session_id=self.session.session_id,
                 request_ref=request.request_id,
-                attribute=request.attribute,
+                attribute=attribute,
                 status=DisclosureStatus.GRANTED,
                 value=value,
                 expires_at=_soon(),
@@ -926,78 +1099,113 @@ class Agent:
         from .session import RECEIVED
 
         self.session.begin_consent(request.action, RECEIVED)
+        return self._answer_consent(request, approved=False)
 
+    def _consent_scope(self, request: ConsentRequest) -> list[str]:
+        """The part of a requested scope this Agent may grant at all.
+
+        For an action over attributes, an attribute the audience, surface or
+        depth rows of Section 16.3 refuse is left out: no approval could
+        widen them, and Section 14.1 forbids a `granted_scope` deeper than
+        the session. Other actions name targets, not attributes."""
+        assert self.session is not None
+        if request.action not in (
+            ConsentAction.DISCLOSE_ATTRIBUTES,
+            ConsentAction.REVEAL_IDENTITY,
+        ):
+            return list(request.scope)
+        scope = []
+        for attribute in request.scope:
+            decision = evaluate_disclosure(
+                self.standing_interest,
+                attribute,
+                self.session.max_depth,
+                SessionConsents(granted_attributes={attribute},
+                                approved_attributes={attribute}),
+                in_trust_domain=self._in_trust_domain(),
+            )
+            if decision.permitted:
+                scope.append(attribute)
+        return scope
+
+    def _consent_response(
+        self, request: ConsentRequest, status: ConsentStatus, scope: list[str]
+    ) -> ConsentResponse:
+        assert self.session is not None
+        return ConsentResponse(
+            session_id=self.session.session_id,
+            request_ref=request.request_id,
+            status=status,
+            granted_scope=scope if status is ConsentStatus.GRANTED else [],
+            expires_at=_soon(),
+        )
+
+    def _answer_consent(
+        self, request: ConsentRequest, *, approved: bool
+    ) -> ConsentResponse:
+        """Answer a consent request in the order of Section 16.3; with
+        ``approved``, the Principal's decision on this request, every row
+        runs again against the policy in force (16.3)."""
+        assert self.session is not None
         if request.action is not ConsentAction.REVEAL_IDENTITY and any(
-            attribute in IDENTITY_ATTRIBUTES for attribute in request.scope
+            self._identifying(attribute) for attribute in request.scope
         ):
             # Section 10.6: a scope that names an identity attribute under
             # any action but `reveal_identity` is declined; otherwise
             # `disclose_attributes` before qualification would do, under
             # DISCLOSE, what `reveal_identity` holds until after it.
             self._log("consent_declined", f"{request.action.value} (identity in scope)")
-            return ConsentResponse(
-                session_id=self.session.session_id,
-                request_ref=request.request_id,
-                status=ConsentStatus.DECLINED,
-                granted_scope=[],
-                expires_at=_soon(),
-            )
+            return self._consent_response(request, ConsentStatus.DECLINED, [])
+
+        if (
+            request.action is not ConsentAction.DISCLOSE_ATTRIBUTES
+            and self.session.phase is Phase.EXPLORING
+        ):
+            # Section 14.5: identity, contact and handoff follow
+            # qualification, in this side's own view too (R-11).
+            self._log("consent_declined", f"{request.action.value} (not qualified)")
+            return self._consent_response(request, ConsentStatus.DECLINED, [])
 
         level = CONSENT_ACTION_AUTHORITY[request.action]
-        gated = [
-            attribute
-            for attribute in request.scope
-            if self.standing_interest.class_of(attribute).gate
-            is Gate.PRINCIPAL_APPROVAL
-        ]
-
         if self._authority(level) is AuthorityValue.FALSE:
             # Section 14.5: a refused authority is a refusal. Answering
             # `pending_principal_approval` would tell the peer to
             # wait for a decision nobody will be asked to make (Section 18
             # gives the same rule for disclosure). Section 16.3, second row.
             self._log("consent_declined", f"{request.action.value} (authority)")
-            return ConsentResponse(
-                session_id=self.session.session_id,
-                request_ref=request.request_id,
-                status=ConsentStatus.DECLINED,
-                granted_scope=[],
-                expires_at=_soon(),
-            )
+            return self._consent_response(request, ConsentStatus.DECLINED, [])
 
-        if self._authority(level) is not AuthorityValue.TRUE or gated:
-            if all(attribute in self.pre_approved for attribute in gated) and gated:
-                self.consents.approved_attributes.update(gated)
-                self.consents.granted_attributes.update(request.scope)
-                if request.action is ConsentAction.REVEAL_IDENTITY:
-                    self.consents.identity_revealed.update(request.scope)
-                self._log("consent_granted", f"{request.action.value} (approved)")
-                return ConsentResponse(
-                    session_id=self.session.session_id,
-                    request_ref=request.request_id,
-                    status=ConsentStatus.GRANTED,
-                    granted_scope=list(request.scope),
-                    expires_at=_soon(),
+        scope = self._consent_scope(request)
+        if request.scope and not scope:
+            # Audience, surface and depth rows: nothing in scope may be
+            # granted, so nothing is put to the Principal.
+            self._log("consent_declined", f"{request.action.value} (scope)")
+            return self._consent_response(request, ConsentStatus.DECLINED, [])
+
+        gated = [
+            attribute
+            for attribute in scope
+            if self.standing_interest.class_of(attribute).gate
+            is Gate.PRINCIPAL_APPROVAL
+        ]
+        if not approved and (self._authority(level) is not AuthorityValue.TRUE or gated):
+            if not (gated and all(attribute in self.pre_approved for attribute in gated)):
+                self._log("consent_pending", request.action.value)
+                return self._consent_response(
+                    request, ConsentStatus.PENDING_PRINCIPAL_APPROVAL, []
                 )
-            self._log("consent_pending", request.action.value)
-            return ConsentResponse(
-                session_id=self.session.session_id,
-                request_ref=request.request_id,
-                status=ConsentStatus.PENDING_PRINCIPAL_APPROVAL,
-                expires_at=_soon(),
-            )
 
-        self.consents.granted_attributes.update(request.scope)
+        self.consents.approved_attributes.update(gated)
+        self.consents.granted_attributes.update(scope)
         if request.action is ConsentAction.REVEAL_IDENTITY:
-            self.consents.identity_revealed.update(request.scope)
-        self._log("consent_granted", request.action.value)
-        return ConsentResponse(
-            session_id=self.session.session_id,
-            request_ref=request.request_id,
-            status=ConsentStatus.GRANTED,
-            granted_scope=list(request.scope),
-            expires_at=_soon(),
+            self.consents.identity_revealed.update(scope)
+        if request.action is ConsentAction.HANDOFF:
+            self.granted_handoff_targets.update(scope)
+        self._log(
+            "consent_granted",
+            f"{request.action.value}{' (principal)' if approved else ''}",
         )
+        return self._consent_response(request, ConsentStatus.GRANTED, scope)
 
     # -- the Principal answers ---------------------------------------------
 
@@ -1016,45 +1224,33 @@ class Agent:
         Agent that had no way to fire it.
         """
         assert self.session is not None
-        if granted:
-            self.consents.approved_attributes.update(request.scope)
-            self.consents.granted_attributes.update(request.scope)
-            if request.action is ConsentAction.REVEAL_IDENTITY:
-                self.consents.identity_revealed.update(request.scope)
-        self._log(
-            "consent_granted" if granted else "consent_declined",
-            f"{request.action.value} (principal)",
-        )
-        return ConsentResponse(
-            session_id=self.session.session_id,
-            request_ref=request.request_id,
-            status=ConsentStatus.GRANTED if granted else ConsentStatus.DECLINED,
-            granted_scope=list(request.scope) if granted else [],
-            expires_at=_soon(),
-        )
+        if not granted:
+            self._log("consent_declined", f"{request.action.value} (principal)")
+            return self._consent_response(request, ConsentStatus.DECLINED, [])
+        return self._answer_consent(request, approved=True)
 
     def principal_answers_disclosure(
         self, request: DisclosureRequest, granted: bool
     ) -> DisclosureResponse:
         """The terminal response to a disclosure the Principal was asked about.
 
-        A refusal is `declined`, which Section 14.4 requires to be
-        indistinguishable from any other refusal: it says nothing about
-        whether the attribute exists or what it holds.
+        Exactly one terminal response follows the provisional one (Section
+        14). A refusal is `declined`, which Section 14.4 requires to be
+        indistinguishable from any other refusal. An approval runs every row
+        of Section 16.3 again against the policy and authority in force now,
+        so it cannot resurrect what the current policy refuses.
         """
         assert self.session is not None
-        if not granted:
-            self._log("disclosure_declined", request.attribute)
-            return DisclosureResponse(
-                session_id=self.session.session_id,
-                request_ref=request.request_id,
-                attribute=request.attribute,
-                status=DisclosureStatus.DECLINED,
-                expires_at=_soon(),
+        if self._pending_disclosures.pop(request.request_id, None) is None:
+            raise ProtocolError(
+                f"no disclosure request {request.request_id!r} awaits the "
+                "Principal in this session (14.4)"
             )
-        self.consents.approved_attributes.add(request.attribute)
-        self._log("disclosure_granted", f"{request.attribute} (principal)")
-        return self.handle_disclosure_request(request)
+        self.session._require_open("DisclosureResponse")
+        if not granted:
+            return self._declined(request, "the Principal declined")
+        self._log("disclosure_approved", f"{request.attribute} (principal)")
+        return self._answer_disclosure(request, approved=True)
 
     # -- handoff -----------------------------------------------------------
 
@@ -1094,6 +1290,22 @@ class Agent:
         Raises ProtocolError where 0.1's state rule refuses the Handoff.
         """
         assert self.session is not None
+        target = message.target
+        reference = (
+            target.protocol_ref
+            if target.kind is HandoffKind.PROTOCOL
+            else f"binding:{target.kind.value}"
+        )
+        if reference not in self.granted_handoff_targets:
+            # Section 14.7: a Handoff no granted `handoff` consent of this
+            # session covers is closed `unsupported`.
+            self._log("handoff_refused", f"{reference} (no handoff consent)")
+            self.session.close(CloseReason.UNSUPPORTED)
+            return SessionClose(
+                session_id=self.session.session_id,
+                reason=CloseReason.UNSUPPORTED,
+                expires_at=_soon(),
+            )
         self.session.record_handoff(message)
         verify = self.evidence_verifier
         in_force: list[Authority] = []

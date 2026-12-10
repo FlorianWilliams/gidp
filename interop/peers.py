@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "impl"))
 sys.path.insert(0, str(ROOT / "impl" / "tests"))
 
 from corpus_runner import _authority_value, _build_agent  # noqa: E402
+from gidp.auditing import BudgetDomainError  # noqa: E402
 from gidp.objects import (  # noqa: E402
     Claim,
     CompatibilityRequest,
@@ -146,6 +147,9 @@ class PyPeer:
             reply = {"ok": True, **result}
         except (ProtocolError, Refused) as error:
             reply = {"ok": False, "refused": str(error)}
+        except BudgetDomainError as error:
+            # Section 24.3: raised to the operator, never answered.
+            reply = {"ok": False, "configuration_error": str(error)}
         reply["out"] = [_wire(m) for m in out if m is not None]
         reply["notes"] = notes
         return reply

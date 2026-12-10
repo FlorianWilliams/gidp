@@ -95,8 +95,8 @@ class DisclosureClass(Strict):
 EVALUATION_ONLY = DisclosureClass(surface=Surface.LOCAL, gate=Gate.NONE)
 
 #: Section 10.3: never transmitted, and never used to produce a transmitted
-#: result. A claim on it is declined; a dependency so classified leaves no
-#: trace in any object (S-23).
+#: result. A claim on it is answered as one on an attribute not held (R-10);
+#: a dependency so classified leaves no trace in any object (S-23).
 NEVER = DisclosureClass(surface=Surface.LOCAL, gate=Gate.NONE, evaluable=False)
 
 

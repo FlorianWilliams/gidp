@@ -108,18 +108,18 @@ MUTATIONS = (
     Mutation(
         "an identity claim re-reads INTRODUCE at every use (10.6, 16.3, E-02)",
         "gidp/agent.py",
-        """            elif claim.key in IDENTITY_ATTRIBUTES and (
+        """            elif self._identifying(claim.key) and (
                 claim.key not in self.consents.identity_revealed
                 or self._authority(Authority.INTRODUCE) is AuthorityValue.FALSE""",
-        """            elif claim.key in IDENTITY_ATTRIBUTES and (
+        """            elif self._identifying(claim.key) and (
                 claim.key not in self.consents.identity_revealed""",
     ),
     Mutation(
         "an identity disclosure re-reads INTRODUCE at every use (10.6, 16.3, E-02)",
         "gidp/agent.py",
-        """            request.attribute not in self.consents.identity_revealed
+        """            attribute not in self.consents.identity_revealed
             or self._authority(Authority.INTRODUCE) is AuthorityValue.FALSE""",
-        """            request.attribute not in self.consents.identity_revealed""",
+        """            attribute not in self.consents.identity_revealed""",
     ),
     Mutation(
         "the Handoff barrier counts active compatibility requests (14.7, 0.2)",
@@ -146,12 +146,6 @@ MUTATIONS = (
         "        if False:",
     ),
     Mutation(
-        "the responder's reported status gates the initiator (14.6)",
-        "gidp/session.py",
-        "            and self.peer_status is not None",
-        "            and False",
-    ),
-    Mutation(
         "a Handoff needs a granted consent naming its target (14.7)",
         "gidp/agent.py",
         "        if protocol_ref not in self.handoff_consents:",
@@ -166,7 +160,7 @@ MUTATIONS = (
     Mutation(
         "an identity claim is declined without reveal_identity (10.6)",
         "gidp/agent.py",
-        "            elif claim.key in IDENTITY_ATTRIBUTES and (",
+        "            elif self._identifying(claim.key) and (",
         "            elif False and (",
     ),
     Mutation(
@@ -184,7 +178,7 @@ MUTATIONS = (
     Mutation(
         "an identity attribute travels only under reveal_identity (10.6)",
         "gidp/agent.py",
-        "        if request.attribute in IDENTITY_ATTRIBUTES and (",
+        "        if self._identifying(attribute) and (",
         "        if False and (",
     ),
     Mutation(
@@ -480,6 +474,108 @@ MUTATIONS = (
         "gidp/vocab.py",
         'VERSION: Final = "gidp/0.2"',
         'VERSION: Final = "gidp/0.1"',
+    ),
+    Mutation(
+        "a pending disclosure is answered by the Principal's decision (14.4, R-01)",
+        'gidp/agent.py',
+        '            self._pending_disclosures[request.request_id] = request\n',
+        '            pass\n',
+    ),
+    Mutation(
+        'an approval waits under DISCLOSE approval_required (16.3, R-01)',
+        'gidp/agent.py',
+        '        authority_wait = (\n            self._authority(Authority.DISCLOSE) is AuthorityValue.APPROVAL_REQUIRED\n            and not decided\n        )',
+        '        authority_wait = False',
+    ),
+    Mutation(
+        'a network attribute goes only to a member of the trust domain (10.1, R-05)',
+        'gidp/policy.py',
+        '    if cls.surface is Surface.NETWORK and not in_trust_domain:',
+        '    if False:',
+    ),
+    Mutation(
+        'an asked band excludes its bounds under bounds_exclusive (FORMAT.md, R-02)',
+        'gidp/evaluation.py',
+        '            value, claim.value, asked_closed=False, private_closed=False',
+        '            value, claim.value, asked_closed=True, private_closed=False',
+    ),
+    Mutation(
+        'a held point keeps its point under bounds_exclusive (FORMAT.md, R-02)',
+        'gidp/evaluation.py',
+        '    held_band = (p_min, p_max, private_closed if isinstance(private, dict) else True)',
+        '    held_band = (p_min, p_max, private_closed)',
+    ),
+    Mutation(
+        'an unlisted operator is answered unknown (FORMAT.md, R-03)',
+        'gidp/agent.py',
+        '            if claim.operator.value not in spec.get("operators", []):',
+        '            if False:',
+    ),
+    Mutation(
+        'a budgeted value the model cannot hold is a configuration error (24.3, R-04)',
+        'gidp/agent.py',
+        '            if value is None or value not in space:',
+        '            if False:',
+    ),
+    Mutation(
+        'a second model for one ledger is a configuration error (24.3, R-08)',
+        'gidp/agent.py',
+        '            if known is not None and known != (tuple(space), budgeted_bits(manifest)[key]):',
+        '            if False:',
+    ),
+    Mutation(
+        'a Handoff no consent covers is closed unsupported (14.7, R-06)',
+        'gidp/agent.py',
+        '        if reference not in self.granted_handoff_targets:',
+        '        if False:',
+    ),
+    Mutation(
+        "the initiator emits only on the responder's qualifying report (14.6, R-07)",
+        'gidp/session.py',
+        '            and self.peer_status is not SessionStatus.POTENTIALLY_COMPATIBLE',
+        '            and False',
+    ),
+    Mutation(
+        'a result is allowed or declined (14.3, R-09)',
+        'gidp/agent.py',
+        '        if allowed is None or result in allowed or result is ClaimResult.DECLINED:',
+        '        if True:',
+    ),
+    Mutation(
+        'a never attribute is answered as one not held (10.3, R-10)',
+        'gidp/evaluation.py',
+        '        # attribute this Agent does not hold (review of the 0.2 draft, R-10).\n        return LocalEvaluation(None, claim.key, True)',
+        '        # attribute this Agent does not hold (review of the 0.2 draft, R-10).\n        return LocalEvaluation(None, claim.key, True, permitted=False)',
+    ),
+    Mutation(
+        'a responder not qualified declines identity, contact and handoff (14.5, R-11)',
+        'gidp/agent.py',
+        '            and self.session.phase is Phase.EXPLORING\n        ):\n            # Section 14.5: identity, contact and handoff follow',
+        '            and False\n        ):\n            # Section 14.5: identity, contact and handoff follow',
+    ),
+    Mutation(
+        "the core marks its examples' names identifying (10.6, R-12)",
+        'gidp/policy.py',
+        '    {"principal_identity", "principal_name", "organisation_name"}',
+        '    {"principal_identity"}',
+    ),
+    Mutation(
+        'equals on a set or related places is unknown (14.2, R-13)',
+        'gidp/evaluation.py',
+        '        if _composite(private) or _composite(asked):\n            return None',
+        '        if False:\n            return None',
+    ),
+    Mutation(
+        'a dependency claim without the feature is not evaluated (19.1, R-14)',
+        'gidp/agent.py',
+        '            and Feature.DEPENDENCY_PRIMITIVES not in self.session.features\n',
+        '            and False\n',
+    ),
+    Mutation(
+        'a request names no value the requester holds, whole or pinned (14.3, R-15)',
+        'gidp/agent.py',
+        '        if claim.value == held or any(p in held_points for p in _points(claim.value)):',
+        '        if claim.value == held:',
     ),
 )
 

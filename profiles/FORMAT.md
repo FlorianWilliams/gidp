@@ -66,18 +66,22 @@ co-investment, `follower` and `round`), which `shape` may refer to.
   `set`, or `range`. `money` and `range` require `unit`; `enum` and `set`
   require `values`; `bounds` (inclusive) are available where ordering
   exists. Interval bounds are inclusive; a manifest that needs
-  exclusive bounds says so per attribute with `bounds_exclusive`.
+  exclusive bounds says so per attribute with `bounds_exclusive`: both
+  bounds of every band of that attribute, asked or held, are then
+  excluded, while a held point, and the floor or ceiling its shape makes
+  of it, keep the point.
 - `general_value_means`: `approximate_knowledge` or `accepted_set` (the
   S-53 distinction). Under `approximate_knowledge`, a responder holding
   `germany` answers `unknown` to `munich` (the core's cautious default);
   under `accepted_set` it answers `compatible`, because every German city
   is acceptable. Required for every attribute whose type admits
   generality (`string`, `enum`, `set`, `range`, `money`).
-- `operators`: the subset of claim operators valid over this attribute,
+- `operators`: the subset of claim operators valid over this attribute
+  (a claim with any other operator is answered `unknown`),
   either core operators (`equals`, `intersects`, `overlaps`, `compatible_with`)
   or profile operators declared under `extensions.operators`.
-- `absent_means`: what a responder holding no value answers, either
-  `unknown` or `declined` (`declined` is the specification's default for
+- `absent_means`: what a responder holding no value answers, whatever the
+  operator, either `unknown` or `declined` (`declined` is the specification's default for
   disclosure, Section 14.4; claims default to `unknown`).
 - `identifying`: `true` marks the attribute as identity-bearing (Section
   10.6): it then travels only under `reveal_identity`, whatever the

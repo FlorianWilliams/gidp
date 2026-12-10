@@ -333,12 +333,15 @@ class Session:
     ) -> None:
         """Open a consent request.
 
-        Before qualification only `disclose_attributes` is permitted:
+        Before qualification only `disclose_attributes` may be sought:
         identity, direct contact and handoff remain behind qualification
-        (Sections 5, 14.5).
+        (Sections 5, 14.5), read in the requester's own view. A request
+        received before this side's own view qualifies is admitted and
+        answered `declined` by the Agent (review of the 0.2 draft, R-11).
         """
         if (
-            self.phase is Phase.EXPLORING
+            direction == SENT
+            and self.phase is Phase.EXPLORING
             and action is not None
             and action is not ConsentAction.DISCLOSE_ATTRIBUTES
         ):
@@ -648,16 +651,16 @@ class Session:
             return False
         if (
             self.is_initiator
-            and self.peer_status is not None
             and self.peer_status is not SessionStatus.POTENTIALLY_COMPATIBLE
         ):
-            # A result set directly, as the conformance suite does, leaves
-            # peer_status None; on the wire every result arrives with a
-            # report, so None never occurs in a real exchange.
             # Section 14.6: qualification is the conjunction of both sides'
             # entry conditions. The responder confirms its own (profile
             # requirements included) through the status it reports, and
-            # the initiator does not emit until that report qualifies.
+            # the initiator does not emit until its most recent
+            # CompatibilityResponse reported `potentially_compatible`. No
+            # report at all (the initiator asked nothing, and only the
+            # responder asked) is not such a report (review of the 0.2
+            # draft, R-07).
             return False
         self.phase = Phase.QUALIFIED
         self.opportunity_emitted = True

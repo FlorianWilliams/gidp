@@ -6,7 +6,7 @@ import {createInterface} from 'node:readline';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {BudgetStore} from '../src/budget.ts';
+import {BudgetStore,ConfigurationError} from '../src/budget.ts';
 import {Agent,Refusal} from '../src/agent.ts';
 import {makeInterest,clone} from '../src/types.ts';
 import type {Connection} from '../src/agent.ts';
@@ -99,7 +99,7 @@ rl.on('line',line=>{
  if(!line.trim())return;
  let reply:any;
  try{reply={ok:true,...(handle(JSON.parse(line)) as object)};}
- catch(e){reply=e instanceof Refusal?{ok:false,refused:e.message,rule:e.rule}:{ok:false,error:e instanceof Error?e.message:String(e)};}
+ catch(e){reply=e instanceof Refusal?{ok:false,refused:e.message,rule:e.rule}:e instanceof ConfigurationError?{ok:false,configuration_error:e.message}:{ok:false,error:e instanceof Error?e.message:String(e)};}
  const out=link.drain();emitted.push(...out);
  reply.out=out;reply.notes=link.notes.splice(0);
  process.stdout.write(JSON.stringify(reply)+'\n');

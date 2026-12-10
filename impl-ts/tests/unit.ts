@@ -46,7 +46,8 @@ test('§15.5 known incompatibility closes even with restricted allowed_results',
  A.ask(id,[compatible()]);bus.flush();assert.equal(A.observe(id).state,'CLOSED');assert.equal(A.observe(id).session_status,'incompatible');assert.throws(()=>A.ask(id,[compatible()]));
 });
 test('§10.3 never does not evaluate or reflect dependency',()=>{
- const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'never'},conditional_on:['secret'],conditional_on_policy:'never'});A.ask(id,[compatible()]);bus.flush();const r=messages(bus,'CompatibilityResponse')[0];assert.equal(r.results[0].result,'declined');assert.equal(r.contingent_on,undefined);
+ // 0.2: answered as an attribute not held, so that the answer does not tell the key exists.
+ const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'never'},conditional_on:['secret'],conditional_on_policy:'never'});A.ask(id,[compatible()]);bus.flush();const r=messages(bus,'CompatibilityResponse')[0];assert.equal(r.results[0].result,'unknown');assert.equal(r.contingent_on,undefined);
 });
 test('§14.2 shape mismatch returns unknown',()=>{assert.equal(truthful({claim_id:'c',key:'x',operator:'overlaps',value:{min:0,max:1}},['label'],CORE),'unknown');});
 test('§14.2 hierarchy is asymmetric under core',()=>{

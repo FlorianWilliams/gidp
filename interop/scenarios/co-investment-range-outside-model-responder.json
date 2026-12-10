@@ -1,0 +1,86 @@
+{
+  "scenario": "co-investment-range-outside-model-responder",
+  "profile": "gidp.profile.co-investment",
+  "roles": {
+    "A": "follower",
+    "B": "round"
+  },
+  "spec": [
+    "24.3",
+    "21.1"
+  ],
+  "notes": "The round holds a ticket range, 15,000 to 49,999, whose bounds fall on no cell edge of the profile's lattice, so the budget's hypothesis space cannot hold it (Section 24.3). Answered claim by claim, it received compatible to a question at 25,000. The responder raises the configuration error to its operator before replying to the open: nothing it sends depends on the value. Reported by a review of the 0.2 draft.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 100000,
+          "max": 499999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "sector": [
+          "ai_infrastructure"
+        ],
+        "geography": [
+          "europe"
+        ],
+        "stage": [
+          "seed"
+        ],
+        "ticket_eur": {
+          "min": 15000,
+          "max": 49999
+        },
+        "lead_commitment_eur": 1000000
+      },
+      "policy": {
+        "sector": "discovery",
+        "geography": "discovery",
+        "stage": "discovery",
+        "lead_commitment_eur": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "co_investment"
+      },
+      "expect_configuration_error": [
+        "B"
+      ],
+      "expect_transcript_types": [
+        "SessionOpen"
+      ]
+    }
+  ]
+}

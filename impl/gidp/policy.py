@@ -38,8 +38,16 @@ class DisclosureDecision:
 
 
 #: Section 10.6: attribute keys whose disclosure reveals the Principal's
-#: identity. The core vocabulary defines one; a profile may mark others.
-IDENTITY_ATTRIBUTES: frozenset[str] = frozenset({"principal_identity"})
+#: identity. The core marks the three its examples use; a profile may mark
+#: others (review of the 0.2 draft, R-12).
+IDENTITY_ATTRIBUTES: frozenset[str] = frozenset(
+    {"principal_identity", "principal_name", "organisation_name"}
+)
+
+#: The trust property an Agent holds about its peer when it knows, by means
+#: outside GIDP (Section 20), that the peer belongs to the trust domain an
+#: attribute's `network` surface names (Section 10.1).
+TRUSTED_NETWORK_MEMBER = "trusted_network_member"
 
 
 @dataclass
@@ -65,13 +73,18 @@ def evaluate_disclosure(
     attribute: str,
     session_depth: Surface,
     consents: SessionConsents,
+    *,
+    in_trust_domain: bool = False,
 ) -> DisclosureDecision:
     """Decide whether ``attribute`` may be disclosed in this session.
 
-    The order of the tests matters and follows the specification: the surface
-    decides whether the attribute may be transmitted at all (10.1), the session
-    depth caps how deep either side agreed to go (14.1), and the gate decides
-    what must have happened first (10.2).
+    The order of the tests matters and follows the specification (16.3): the
+    surface decides whether the attribute may be transmitted at all and to
+    whom (10.1), the session depth caps how deep either side agreed to go
+    (14.1), and the gate decides what must have happened first (10.2).
+    ``in_trust_domain`` says whether the recipient is known, by means outside
+    GIDP, to belong to the trust domain a ``network`` surface names: an
+    authenticated session peer is not thereby a member of any network (16.3).
     """
     cls: DisclosureClass = standing_interest.class_of(attribute)
 
@@ -79,6 +92,13 @@ def evaluate_disclosure(
         return DisclosureDecision(
             False,
             "attribute is evaluation-only and MUST NOT be transmitted (9.1, 10.1)",
+        )
+
+    if cls.surface is Surface.NETWORK and not in_trust_domain:
+        return DisclosureDecision(
+            False,
+            "attribute surface 'network' and the recipient is not known to be "
+            "a member of the trust domain (10.1, 16.3)",
         )
 
     if cls.surface.deeper_than(session_depth):

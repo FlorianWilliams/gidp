@@ -250,15 +250,28 @@ class ProfileBudget:
     space: Callable[[str], tuple[Any, ...]]
     bits: dict[str, float]
     answer: Callable[[StandingInterest, Claim], ClaimResult]
+    #: The ledger, per attribute. Section 24.3 keeps one per Standing
+    #: Interest: an Agent serving one interest under several profiles
+    #: passes every profile's budget the same dictionaries, so that two
+    #: profiles budgeting one attribute do not make two budgets an
+    #: adversary can sum (review of the 0.2 draft, R-08).
     posterior: dict[str, set[int]] = field(default_factory=dict)
-    hypotheses: dict[str, tuple[Any, ...]] = field(default_factory=dict)
+    #: The model each attribute's ledger was opened under: its hypothesis
+    #: space and its bits. A ledger is never reset by a changed model.
+    models: dict[str, tuple[tuple[Any, ...], float]] = field(default_factory=dict)
 
     def _space(self, key: str) -> tuple[Any, ...] | None:
         if key not in self.bits:
             return None
-        if key not in self.hypotheses:
-            self.hypotheses[key] = self.space(key)
-        return self.hypotheses[key]
+        model = (tuple(self.space(key)), self.bits[key])
+        known = self.models.setdefault(key, model)
+        if known != model:
+            raise BudgetDomainError(
+                f"{key}: a budget under another model already holds this "
+                "Standing Interest's ledger; one ledger per Standing Interest "
+                "cannot be kept under two models (24.3)"
+            )
+        return known[0]
 
     def _alive(self, key: str) -> set[int]:
         if key not in self.posterior:
