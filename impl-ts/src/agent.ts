@@ -1,6 +1,6 @@
 import {BudgetStore} from './budget.ts';
 import {validateWire} from './schema.ts';
-import {coarsen,exposure,granularity,held,hierarchy,identity,parseClass,policyOf,privateFragment,truthful,valueOf} from './evaluate.ts';
+import {candidate,coarsen,exposure,granularity,held,hierarchy,identity,parseClass,policyOf,privateFragment,truthful,valueOf} from './evaluate.ts';
 import {canonical,clone,CORE,LEVELS,RESULTS,unique} from './types.ts';
 import type {Accept,Answer,Ask,Claim,CloseReason,Consent,ConsentAction,Decision,Disclosure,Disclose,Fixture,Handoff,IdentityStatus,Interest,JSONValue,Level,Open,Opportunity,Profile,Request,Response,Result,Role,State,Status,Wire} from './types.ts';
 
@@ -215,6 +215,7 @@ export class Agent {
    if(this.interest.authority.PROBE!==false&&approval!==false&&cls!=='never'&&(!identity(s.profile,c.key)||(this.interest.authority.INTRODUCE!==false&&this.hasGrant(s,this.id,'reveal_identity',c.key)))){
     if(['provides','requires','conditional_on'].includes(c.key)&&!s.features.includes('dependency_primitives'))result='unknown';
     else if(!granularity(c,s.profile))result='declined';
+    else if(!candidate(c,s.profile))result='declined';
     else {
      const external=this.options.evaluate?.(c,this.interest,s.received);
      const evaluate=(value:JSONValue|undefined)=>coarsen(truthful(c,held(s.profile,c.key,this.options.profileRole,value),s.profile,hierarchy(this.interest,s.profile,c.key)),this.options.coarsenEvaluationOnly===false&&cls==='evaluation_only'?'session':cls,r.allowed_results);

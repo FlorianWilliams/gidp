@@ -1631,8 +1631,20 @@ one hypothesis only, and at the highest for one only on the other side.
 The validator requires every candidate of a joint predicate to fit the
 budget, so any budget below `log2(n)` fails, and a budget of `log2(n)`
 never binds. The recruiting salary (floor for the candidate, ceiling for
-the employer) and the procurement unit price (the reverse) are therefore
-declared without a budget. Open.
+the employer) and the procurement unit price (the reverse) were therefore
+declared without a budget. Corrected in the format: a point predicate may
+declare its `candidates`, lower edges of the attribute's cells; a
+responder declines the predicate's claim at any other amount, and the
+validator checks the budget over the declared candidates only. Salary and
+unit price now carry 2 bits, asked at their four middle edges. Property
+test: under the recruiting manifest, every held floor and ceiling against
+every pair of questions over all the edges, each from a new counterparty;
+an undeclared amount is declined, a declared one answered truthfully or
+declined, and the values consistent with the answers never fall below a
+quarter of the space. It fails on the previous reference, which answered
+the extreme edges the budget admitted. Both implementations decline the
+undeclared amount (scenario `recruiting-salary-undeclared`). Three
+mutations.
 
 **E-25 — profile format. A requirement of every member of a set.** An
 employer needing python and sql, or a buyer needing two certifications,

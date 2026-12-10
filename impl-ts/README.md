@@ -69,6 +69,10 @@ implementations against each other found in December 2026.
   with the ignored levels in `ignored_scope`. The emitter puts the
   reference of each level it carries in `evidence`. The option
   `acceptUnevidenced` is removed. One test added to `tests/unit.ts`.
+- E-24, in `src/evaluate.ts`, `src/agent.ts` and `src/types.ts`: a point
+  predicate's wire form may declare `candidates`. The engine declines the
+  predicate's claim at any other amount before evaluating it
+  (`candidate`); one test added to `tests/unit.ts`.
 
 Apart from those, nothing in `src/` other than the blind runner, and
 nothing in `tests/` other than the four tests named above and the

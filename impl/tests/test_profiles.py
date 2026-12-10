@@ -167,10 +167,10 @@ SAMPLE_VALUES = {
 ROLE_VALUES = {
     "gidp.profile.recruiting": {
         "candidate": {"salary_eur": 70000},
-        "employer": {"salary_eur": 100000},
+        "employer": {"salary_eur": 119999},
     },
     "gidp.profile.procurement": {
-        "buyer": {"unit_price_eur_cents": 500, "lead_time_days": 30},
+        "buyer": {"unit_price_eur_cents": 499, "lead_time_days": 30},
         "supplier": {"unit_price_eur_cents": 300, "lead_time_days": 21},
     },
 }
@@ -434,6 +434,45 @@ def test_a_joint_predicate_must_fit_the_budget_from_a_fresh_ledger():
     _expect_finding(broken, "12 of its 100 candidate edges cost more than 3")
 
 
+
+def _recruiting() -> dict:
+    return json.loads((PROFILES / "recruiting-0.1.profile.json").read_text())
+
+
+def test_declared_candidates_size_the_budget():
+    """E-24: the fit check runs over the declared candidates only. Two bits
+    hold the four middle salary edges; every edge would need more."""
+    fine = _recruiting()
+    assert validate_manifest(fine) == []
+    del fine["qualification"]["joint_predicates"][0]["wire"]["candidates"]
+    _expect_finding(fine, "6 of its 10 candidate edges cost more than 2")
+    wide = _recruiting()
+    wide["qualification"]["joint_predicates"][0]["wire"]["candidates"] = [
+        50000, 60000, 70000, 85000, 100000]
+    _expect_finding(wide, "1 of its 5 candidate edges cost more than 2")
+
+
+@pytest.mark.parametrize("candidates, finding", [
+    ([60000, 65000], "not lower edges"),
+    ([300000], "not lower edges"),
+    ([70000, 60000], "strictly increasing"),
+    ([], "strictly increasing"),
+    ([60000.5], "strictly increasing"),
+])
+def test_declared_candidates_are_lower_edges_listed_once(candidates, finding):
+    broken = _recruiting()
+    broken["qualification"]["joint_predicates"][0]["wire"]["candidates"] = candidates
+    _expect_finding(broken, finding)
+
+
+def test_only_a_point_predicate_declares_candidates():
+    broken = _co()
+    wire = broken["qualification"]["joint_predicates"][0]["wire"]
+    wire["value"] = "band"
+    wire["candidates"] = [0]
+    _expect_finding(broken, "only a point predicate declares candidates")
+
+
 # -- the profile on the wire (E-17) -------------------------------------------
 
 
@@ -556,3 +595,63 @@ def test_a_general_value_is_answered_as_the_manifest_types_it(meaning):
             else:
                 expected = ClaimResult.INCOMPATIBLE
             assert result is expected, (meaning, held, asked, result)
+
+
+@pytest.mark.parametrize("role", ["candidate", "employer"])
+def test_a_point_predicate_is_asked_only_at_its_declared_candidates(role):
+    """FORMAT.md, a joint predicate's declared `candidates` (E-24).
+
+    Property, under the recruiting manifest (salary: a floor for the
+    candidate, a ceiling for the employer) with its budget: for every value
+    the holder may hold and every sequence of up to two predicate questions
+    over all the cell edges, each from a new counterparty in a new session,
+    a question at an undeclared edge is declined, a question at a declared
+    one is answered truthfully or declined, and the values consistent with
+    the answers never fall below the budget's share of the space. Oracle:
+    the floor or ceiling compared with the amount directly.
+    """
+    from itertools import product
+
+    from gidp.vocab import ClaimResult
+
+    manifest = json.loads((PROFILES / "recruiting-0.1.profile.json").read_text())
+    wire = manifest["qualification"]["joint_predicates"][0]["wire"]
+    key, candidates = wire["key"], set(wire["candidates"])
+    bits = manifest["budget"]["bits_per_attribute"][key]
+    edges = cell_edges(manifest, key)
+    # A floor is held on a lower edge, a ceiling on an upper one (the
+    # hypothesis space of profile.hypothesis_space).
+    held_values = edges[:-1] if role == "candidate" else [e - 1 for e in edges[1:]]
+    accepts = (lambda held, x: x >= held) if role == "candidate" else (
+        lambda held, x: x <= held)
+    other = "employer" if role == "candidate" else "candidate"
+    for held in held_values:
+        for questions in product(edges[:-1], repeat=2):
+            responder = _agent_from_manifest("R", manifest)
+            responder.profile_roles[manifest["profile"]["id"]] = role
+            responder.standing_interest.interest.conditions[key] = held
+            alive = set(held_values)
+            for n, amount in enumerate(questions):
+                asker = _agent_from_manifest(f"Q{n}", manifest)
+                asker.profile_roles[manifest["profile"]["id"]] = other
+                asker.standing_interest.interest.conditions.pop(key, None)
+                responder.session = None
+                responder_accept = responder.handle_session_open(
+                    asker.open_session(f"s-{held}-{n}", purpose="t",
+                                       profile=manifest["profile"]["id"]))
+                asker.confirm_accept(responder_accept)
+                request = asker.ask([Claim(key=key,
+                                           operator=ClaimOperator(wire["operator"]),
+                                           value=amount)])
+                result = responder.handle_compatibility_request(request).results[0].result
+                if amount not in candidates:
+                    assert result is ClaimResult.DECLINED, (role, held, questions)
+                    continue
+                if result is ClaimResult.DECLINED:
+                    continue
+                truth = accepts(held, amount)
+                assert result is (ClaimResult.COMPATIBLE if truth
+                                  else ClaimResult.INCOMPATIBLE), (role, held, questions)
+                alive = {h for h in alive if accepts(h, amount) == truth}
+            assert len(alive) >= len(held_values) / 2 ** bits - 1e-9, (
+                role, held, questions, sorted(alive))

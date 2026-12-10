@@ -1,0 +1,177 @@
+{
+  "scenario": "recruiting-salary-undeclared",
+  "profile": "gidp.profile.recruiting",
+  "roles": {
+    "A": "candidate",
+    "B": "employer"
+  },
+  "spec": [
+    "14.2",
+    "18",
+    "21"
+  ],
+  "notes": "The salary predicate declares its candidates (60,000 to 100,000; E-24), and the budget of 2 bits is sized on them. Asked at 120,000, an edge it does not declare, the employer declines before reading its ceiling; asked at 85,000, it answers. The candidate then answers 85,000 compatible and salary_meets holds on that amount.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql",
+          "go"
+        ],
+        "location": [
+          "france"
+        ],
+        "work_mode": [
+          "hybrid",
+          "remote"
+        ],
+        "salary_eur": 70000,
+        "start_weeks": 8
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql"
+        ],
+        "location": [
+          "paris"
+        ],
+        "work_mode": [
+          "hybrid"
+        ],
+        "salary_eur": 119999,
+        "start_weeks": 12
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "recruiting"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 120000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "declined"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a2",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 85000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a2",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 85000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    }
+  ]
+}

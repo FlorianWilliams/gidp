@@ -177,7 +177,13 @@
           "key": "salary_eur",
           "operator": "compatible_with",
           "value": "point",
-          "satisfied_when": "both_directions"
+          "satisfied_when": "both_directions",
+          "candidates": [
+            60000,
+            70000,
+            85000,
+            100000
+          ]
         }
       }
     ],
@@ -202,7 +208,9 @@
       }
     },
     "prior": "uniform",
-    "bits_per_attribute": {},
+    "bits_per_attribute": {
+      "salary_eur": 2
+    },
     "scope": "per_standing_interest"
   },
   "extensions": {

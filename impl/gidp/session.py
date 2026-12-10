@@ -107,6 +107,11 @@ class JointPredicate:
     (the buyer-at-80 / seller-at-90 trap). `conditionally_compatible` does
     not satisfy it: a coarsened answer withholds the information the
     predicate exists to establish (E-11).
+
+    `candidates`, when the manifest declares them, are the only amounts the
+    predicate is asked at; a responder declines its claim at any other
+    amount, so that the budget can be sized on the declared amounts (E-24).
+    None means every edge of the attribute's lattice.
     """
 
     name: str
@@ -114,6 +119,11 @@ class JointPredicate:
     operator: str
     value_form: str = "point"
     satisfied_when: str = "both_directions"
+    candidates: tuple[int, ...] | None = None
+
+    def admits(self, value: object) -> bool:
+        """Whether this predicate may be asked at `value`."""
+        return self.candidates is None or value in self.candidates
 
 @dataclass
 class Session:

@@ -1,4 +1,4 @@
-# Profile format: what the exploration verticals found (0.2 draft, revision 1)
+# Profile format: what the exploration verticals found (0.2 draft, revision 2)
 
 Status: draft for GIDP 0.2. `profiles/FORMAT.md` describes the format as
 it stands on this branch; this draft collects the questions it does not
@@ -22,11 +22,22 @@ budget from a fresh ledger, and no budget below `log2(n)` meets that; a
 budget of `log2(n)` never binds. Two of the three exploration manifests
 (salary, unit price) therefore declare their lattice without a budget.
 
-Three directions, none chosen: restrict the candidates of a predicate to
-interior edges and say so in the manifest; replace the fresh-ledger check
-by a check over the candidates a holder of each hypothesis would ask; or
-accept that a one-sided value under a point predicate is unbudgeted and
-say so in the format, next to the guarantee.
+Of three directions (declared candidates, a check over the candidates a
+holder of each hypothesis would ask, or an unbudgeted one-sided value
+stated in the format), the first is taken. A point predicate may declare
+`candidates`, lower edges of the attribute's cells. A responder declines
+the predicate's claim at any other amount, before reading its value, and
+the validator checks the budget from a fresh ledger over the declared
+candidates only. Salary and unit price carry 2 bits, asked at their four
+middle edges.
+
+What the specification would need: Section 24.3 sizes a budget on a
+hypothesis space and says nothing of which questions a profile admits.
+The declined answer is the one Section 18 already provides, and an
+observer can reproduce it from the manifest, so it implies nothing about
+the value. The cost falls on the askers: two sides whose bounds meet only
+outside the declared candidates cannot establish the predicate, and a
+profile author trades that reach against the budget.
 
 ## A requirement over a whole set (E-25)
 

@@ -6,7 +6,7 @@ import {MemoryLink} from '../src/memory.ts';
 import {BudgetStore} from '../src/budget.ts';
 import {MemoryProvider} from '../src/provider.ts';
 import {validateWire} from '../src/schema.ts';
-import {truthful,granularity} from '../src/evaluate.ts';
+import {truthful,granularity,candidate} from '../src/evaluate.ts';
 import {CORE,makeInterest} from '../src/types.ts';
 import type {Fixture,Wire,Profile} from '../src/types.ts';
 import type {AgentOptions} from '../src/agent.ts';
@@ -128,6 +128,17 @@ test('lattice: a band is a union of whole cells, for a width and for declared ed
  }
  assert.equal(granularity({key:'x',operator:'compatible_with',value:30} as any,edges),true);
  assert.equal(granularity({key:'x',operator:'compatible_with',value:31} as any,edges),false);
+});
+test('E-24: a point predicate is asked only at the candidates its manifest declares',()=>{
+ const p=JSON.parse(readFileSync(new URL('../../profiles/recruiting-0.1.profile.json',import.meta.url),'utf8')) as Profile;
+ const w=p.qualification.joint_predicates![0]!.wire!;const listed=new Set(w.candidates);
+ const edges=(p.budget!.granularity![w.key] as {edges:number[]}).edges;
+ for(const x of edges)assert.equal(candidate({claim_id:'c',key:w.key,operator:w.operator,value:x} as any,p),listed.has(x),String(x));
+ // Another operator on the same key is not the predicate.
+ assert.equal(candidate({claim_id:'c',key:w.key,operator:'overlaps',value:{min:30000,max:39999}} as any,p),true);
+ // Without declared candidates, every amount stays askable.
+ const open=JSON.parse(JSON.stringify(p));delete open.qualification.joint_predicates[0].wire.candidates;
+ for(const x of edges)assert.equal(candidate({claim_id:'c',key:w.key,operator:w.operator,value:x} as any,open),true);
 });
 test('§14.7 handoff requires action and target-specific consent',()=>{
  const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});A.ask(id,[compatible()]);bus.flush();

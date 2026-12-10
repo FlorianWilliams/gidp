@@ -52,7 +52,7 @@ SHAPES = {"point", "floor", "ceiling"}
 SHAPED_TYPES = {"number", "integer", "money"}
 QUAL_KEYS = {"required_dimensions", "joint_predicates", "opportunity_meaning"}
 PREDICATE_KEYS = {"name", "over", "semantics", "computable_from", "wire"}
-WIRE_KEYS = {"key", "operator", "value", "satisfied_when"}
+WIRE_KEYS = {"key", "operator", "value", "satisfied_when", "candidates"}
 VALUE_FORMS = {"point", "range"}
 SATISFACTION = {"both_directions", "one_direction"}
 ORDERED_TYPES = {"number", "integer", "money", "range"}
@@ -244,6 +244,30 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
             if wire.get("satisfied_when") not in SATISFACTION:
                 e(f"{where}.wire.satisfied_when: expected one of "
                   f"{sorted(SATISFACTION)}")
+            # E-24: the amounts a point predicate may be asked at. Absent,
+            # every cell edge is a candidate.
+            if "candidates" in wire:
+                listed = wire["candidates"]
+                if wire.get("value") != "point":
+                    e(f"{where}.wire.candidates: only a point predicate "
+                      "declares candidates")
+                elif (
+                    not isinstance(listed, list)
+                    or not listed
+                    or not all(isinstance(x, int) for x in listed)
+                    or any(b <= a for a, b in zip(listed, listed[1:], strict=False))
+                ):
+                    e(f"{where}.wire.candidates: a strictly increasing, "
+                      "non-empty list of integers")
+                else:
+                    lower = _lower_edges(manifest, key)
+                    if lower is None:
+                        e(f"{where}.wire.candidates: {key!r} declares no "
+                          "cells, so no edge can be named")
+                    elif not set(listed) <= set(lower):
+                        e(f"{where}.wire.candidates: "
+                          f"{sorted(set(listed) - set(lower))} are not lower "
+                          f"edges of the cells of {key!r}")
 
     budget = manifest.get("budget", {})
     for field in budget:
@@ -264,8 +288,8 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     # E-18: the space follows the declaration (bands for a range, cells
     # otherwise), and a joint predicate must fit the
     # budget from a fresh ledger.
-    tested = {
-        entry["wire"]["key"]
+    tested: dict[str, list[int] | None] = {
+        entry["wire"]["key"]: entry["wire"].get("candidates")
         for entry in manifest.get("qualification", {}).get("joint_predicates", [])
         if isinstance(entry.get("wire"), dict) and "key" in entry["wire"]
     }
@@ -321,20 +345,40 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
             continue
         if key in tested:
             # Each side picks the candidate its own range suggests, so every
-            # edge must be askable, not only the cheapest.
+            # candidate must be askable, not only the cheapest: every edge,
+            # or the candidates the predicate declares (E-24).
+            lower = _lower_edges(manifest, key) or []
+            listed = tested[key]
+            indices = (
+                [lower.index(x) for x in listed if x in lower]
+                if isinstance(listed, list) else list(range(cells))
+            )
             costly = [
-                k for k in range(cells)
+                k for k in indices
                 if max(_point_cost(k, cells, shape) for shape in shapes)
                 > bits + 1e-9
             ]
             if costly:
                 e(f"budget.bits_per_attribute.{key}: a joint predicate tests "
-                  f"{key}, and {len(costly)} of its {cells} candidate edges "
-                  f"cost more than {bits} bits from a fresh ledger; asked "
-                  "there, the question qualification requires is declined "
-                  "(E-18)")
+                  f"{key}, and {len(costly)} of its {len(indices)} candidate "
+                  f"edges cost more than {bits} bits from a fresh ledger; "
+                  "asked there, the question qualification requires is "
+                  "declined (E-18)")
 
     return errors
+
+
+def _lower_edges(manifest: dict, key: Any) -> list[int] | None:
+    """The lower edges of the cells of `key`, or None if it declares none."""
+    granularity = manifest.get("budget", {}).get("granularity", {}).get(key, {})
+    edges = granularity.get("edges")
+    if isinstance(edges, list) and len(edges) >= 2:
+        return list(edges[:-1])
+    width = granularity.get("min_bucket_width")
+    domain = manifest.get("budget", {}).get("domain", {}).get(key)
+    if width and isinstance(domain, dict) and "min" in domain and "max" in domain:
+        return list(range(domain["min"], domain["max"], width))
+    return None
 
 
 def _point_cost(k: int, cells: int, shape: str) -> float:

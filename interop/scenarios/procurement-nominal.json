@@ -10,7 +10,7 @@
     "15.2",
     "21"
   ],
-  "notes": "Exploration scenario under the procurement profile (A the buyer, B the supplier). Unit price is a ceiling for the buyer and a floor for the supplier; price_meets holds when both answer compatible to the same price. The supplier delivers to `western_europe` under accepted_set and answers `france` compatible (E-22). Volume is budgeted over 20 cells of 10,000 units.",
+  "notes": "Exploration scenario under the procurement profile (A the buyer, B the supplier). Unit price is a ceiling for the buyer and a floor for the supplier; price_meets holds when both answer compatible to the same price. The supplier delivers to `western_europe` under accepted_set and answers `france` compatible (E-22). Volume is budgeted over 20 cells of 10,000 units; price is budgeted at 2 bits and asked only at the four candidates the predicate declares (E-24).",
   "setup": {
     "A": {
       "conditions": {
@@ -24,7 +24,7 @@
           "min": 50000,
           "max": 59999
         },
-        "unit_price_eur_cents": 500,
+        "unit_price_eur_cents": 499,
         "lead_time_days": 30,
         "payment_terms_days": 60,
         "certifications": [

@@ -162,7 +162,13 @@
           "key": "unit_price_eur_cents",
           "operator": "compatible_with",
           "value": "point",
-          "satisfied_when": "both_directions"
+          "satisfied_when": "both_directions",
+          "candidates": [
+            250,
+            300,
+            400,
+            500
+          ]
         }
       }
     ],
@@ -197,7 +203,8 @@
     },
     "prior": "uniform",
     "bits_per_attribute": {
-      "annual_volume_units": 3
+      "annual_volume_units": 3,
+      "unit_price_eur_cents": 2
     },
     "scope": "per_standing_interest"
   },

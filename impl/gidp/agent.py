@@ -556,7 +556,16 @@ class Agent:
             self.queries_answered += 1
             over_budget = self.queries_answered > self.query_budget
             profile_budget = self._profile_budget()
-            if (
+            predicate = self.session.joint_predicate_for(
+                claim.key, getattr(claim.operator, "value", str(claim.operator))
+            )
+            if predicate is not None and not predicate.admits(claim.value):
+                # E-24: a joint predicate asked at an amount its manifest does
+                # not declare. The budget was sized on the declared amounts
+                # only, so the answer is declined before anything reads the
+                # private value.
+                result = ClaimResult.DECLINED
+            elif (
                 self.disclosure_audit is not None
                 and not self.disclosure_audit.admits(claim, self.standing_interest)
             ) or (

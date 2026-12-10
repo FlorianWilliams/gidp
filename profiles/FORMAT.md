@@ -112,7 +112,15 @@ of specification Section 15.2 directly):
   - `satisfied_when`: either `both_directions`, where the predicate holds
     when each side has answered `compatible` to the *same* value, asked in
     each direction, both propositions still standing, or `one_direction`,
-    where one standing `compatible` suffices.
+    where one standing `compatible` suffices;
+  - `candidates` (optional, `point` only): the amounts the predicate may
+    be asked at, a strictly increasing list of lower edges of the
+    attribute's cells. A responder declines the predicate's claim at any
+    other amount, before evaluating it, and the budget is checked over
+    these amounts only. Absent, every edge is a candidate. A floor or a
+    ceiling tested at an extreme edge identifies its value, so a budgeted
+    one-sided attribute needs this list (E-24). Two sides whose bounds
+    meet only outside the list cannot establish the predicate.
 
   `conditionally_compatible` does not satisfy a predicate: a coarsened
   answer withholds the fact the predicate exists to establish. A
@@ -171,8 +179,9 @@ budgeted attribute:
   would never bind. It is the most any Principal concedes under the
   profile; a Principal may set a lower budget in its own policy.
 - A joint predicate must fit the budget: for an attribute a joint
-  predicate tests, every candidate on an edge must have a worst case
-  within `bits_per_attribute` from a fresh ledger. Each side picks the
+  predicate tests, every candidate (every edge, or the predicate's
+  declared `candidates`) must have a worst case within
+  `bits_per_attribute` from a fresh ledger. Each side picks the
   candidate its own range suggests; asked where it costs more, the
   question the profile requires for qualification is declined, and a
   declined result blocks qualification (E-18). The check does not

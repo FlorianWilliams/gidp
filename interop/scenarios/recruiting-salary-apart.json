@@ -10,7 +10,7 @@
     "15.2",
     "21"
   ],
-  "notes": "The candidate's floor (120,000) lies above the employer's ceiling (100,000). Each side's value overlaps a band either could ask, yet no amount lies in both: asked about 100,000, the candidate answers incompatible and salary_meets cannot hold.",
+  "notes": "The candidate's floor (120,000) lies above the employer's ceiling (119,999). Each side's value overlaps a band either could ask, yet no amount lies in both: asked about 100,000, the candidate answers incompatible and salary_meets cannot hold.",
   "setup": {
     "A": {
       "conditions": {
@@ -74,7 +74,7 @@
         "work_mode": [
           "hybrid"
         ],
-        "salary_eur": 100000,
+        "salary_eur": 119999,
         "start_weeks": 12
       },
       "hierarchies": {

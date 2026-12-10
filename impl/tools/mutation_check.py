@@ -415,6 +415,24 @@ MUTATIONS = (
         '        return {"min": value}',
         "        return value",
     ),
+    Mutation(
+        "a point predicate is answered only at its declared candidates (21, E-24)",
+        "gidp/session.py",
+        "        return self.candidates is None or value in self.candidates",
+        "        return True",
+    ),
+    Mutation(
+        "the manifest's candidates reach the predicate (21, E-24)",
+        "gidp/profile.py",
+        """                tuple(entry["wire"]["candidates"])""",
+        """                None""",
+    ),
+    Mutation(
+        "the budget fit check runs over the declared candidates (21, E-24)",
+        "tools/validate_profile.py",
+        "                if isinstance(listed, list) else list(range(cells))",
+        "                if False else list(range(cells))",
+    ),
 )
 
 

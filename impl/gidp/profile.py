@@ -22,6 +22,10 @@ def joint_predicates(manifest: dict[str, Any]) -> list[JointPredicate]:
             operator=entry["wire"]["operator"],
             value_form=entry["wire"]["value"],
             satisfied_when=entry["wire"]["satisfied_when"],
+            candidates=(
+                tuple(entry["wire"]["candidates"])
+                if "candidates" in entry["wire"] else None
+            ),
         )
         for entry in manifest["qualification"].get("joint_predicates", [])
     ]

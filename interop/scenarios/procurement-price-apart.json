@@ -10,7 +10,7 @@
     "15.2",
     "21"
   ],
-  "notes": "The buyer's ceiling (250 cents) lies below the supplier's floor (300 cents): asked about 400, the buyer answers incompatible and price_meets cannot hold.",
+  "notes": "The buyer's ceiling (249 cents) lies below the supplier's floor (300 cents): asked about 400, the buyer answers incompatible and price_meets cannot hold.",
   "setup": {
     "A": {
       "conditions": {
@@ -24,7 +24,7 @@
           "min": 50000,
           "max": 59999
         },
-        "unit_price_eur_cents": 250,
+        "unit_price_eur_cents": 249,
         "lead_time_days": 30,
         "payment_terms_days": 60,
         "certifications": [

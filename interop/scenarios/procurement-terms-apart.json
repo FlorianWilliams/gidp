@@ -24,7 +24,7 @@
           "min": 50000,
           "max": 59999
         },
-        "unit_price_eur_cents": 500,
+        "unit_price_eur_cents": 499,
         "lead_time_days": 30,
         "payment_terms_days": 60,
         "certifications": [

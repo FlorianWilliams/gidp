@@ -75,6 +75,12 @@ export function coarsen(r:Result,c:Class,allowed:readonly Result[]):Result{
  if(['compatible','conditionally_compatible','incompatible','unknown'].includes(desired)&&allowed.includes('unknown'))return'unknown';
  return'declined';
 }
+// Profile format (E-24): a point predicate that declares candidates is asked only at them; the budget was sized on those amounts alone.
+export function candidate(c:Claim,p:Profile):boolean{
+ const j=p.qualification.joint_predicates?.find(j=>j.wire?.key===c.key&&j.wire?.operator===c.operator);
+ const listed=j?.wire?.candidates;
+ return listed===undefined||(typeof c.value==='number'&&listed.includes(c.value));
+}
 // Profile format (P-05, E-18): cells are [k*w, (k+1)*w - 1] for a width, [edges[k], edges[k+1] - 1] for declared edges; a band is a union of whole cells and a point lies on an edge.
 export function granularity(c:Claim,p:Profile):boolean{
  const spec=p.budget?.granularity?.[c.key] as {min_bucket_width?:number;edges?:number[]}|undefined;

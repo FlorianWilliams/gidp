@@ -249,6 +249,15 @@
                       "both_directions",
                       "one_direction"
                     ]
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "For a point predicate: the amounts it may be asked at, lower edges of the attribute's cells. Absent, every edge is a candidate. A responder declines the predicate's claim at any other amount (E-24)."
                   }
                 }
               }
