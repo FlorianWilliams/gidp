@@ -38,6 +38,15 @@ wire token becomes `gidp/0.2`. Appendix H of the draft lists every change with
 the entry of `impl/SPEC-ISSUES.md` it comes from. Until it is published, 0.1.2
 remains the version to cite.
 
+The draft was then reviewed by two large language models given the repository
+at commit `6efdfdd` (Appendix G). The corrections are entries R-01 to R-27 of
+`impl/SPEC-ISSUES.md`: the configuration error of Section 24.3 now covers a
+missing value and a second model and is checked before any session; a `never`
+attribute is answered as one not held; `equals`, the private values a request
+may not name, the core's identifying attributes and dependency claims without
+the feature are defined; the signals the budget does not bound are listed;
+references to 0.1 left in the normative text now name this document.
+
 ## 0.1.2 — 6 October 2026
 
 Second editorial revision of 0.1, from a review of 0.1.1 by a large language

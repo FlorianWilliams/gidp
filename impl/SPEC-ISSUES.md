@@ -22,7 +22,8 @@ for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
 by reviews of the published releases. E-13 to E-21 were found on 9
 December 2026 by running the two implementations against each other, and
 E-22 to E-26 the same day by three exploration verticals; both groups
-are recorded at the end of this file. E-19, E-24 and E-25 were addressed on
+are recorded near the end of this file. R-01 to R-27 come from two reviews
+of the 0.2 draft by large language models, on 10 December 2026, and close it. E-19, E-24 and E-25 were addressed on
 10 December, and E-26 was placed out of scope for 0.2. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
 as written, and is worth more than a clean file.
@@ -1695,3 +1696,163 @@ by volume is a term negotiated after qualification. Where a price depends
 on volume, the volume is a qualification attribute like any other, and the
 price is asked for the volume the buyer states (`profiles/FORMAT.md`).
 No protocol or format change.
+
+---
+
+## R-01 to R-27 — two reviews of the 0.2 draft (10 December 2026)
+
+The `0.2-dev` branch at commit `6efdfdd` was reviewed by a large language
+model given only the repository, without the drafting history or the
+conclusions of the sessions that wrote the text and the code (Appendix G of
+`spec/GIDP-0.2.md`). It reported five findings of high severity, fourteen
+of medium severity and nine of low severity; the findings it marked as
+verified were reproduced against that commit. A second review of the same
+commit, by another large language model (ChatGPT), reached R-04
+independently and supplied one case for it. No person has reviewed the
+findings yet. Each correction below was written as a property, tested
+against an oracle written from the text, run against the old code to see it
+fail, and only then made. The corrections were written by a language model.
+The labels in parentheses (H for high, M for medium, F for low severity)
+are the first review's own.
+
+**R-01 — reference. A pending disclosure could not be granted, and the
+order of 16.3 did not hold** (review H1, M4). A `DisclosureRequest` held as
+`pending_principal_approval` had no path to a terminal answer, and under
+`DISCLOSE: approval_required` the reference waited before checking audience
+and depth. The decision now follows the rows of 16.3 in order, and a late
+approval re-runs them all. Property: every combination of authority level,
+gate, surface, audience, session depth, held value and Principal decision,
+answered against an oracle that reads the 16.3 table
+(`test_disclosure_order.py`, 1,441 cases, all failing on the old code).
+
+**R-02, R-03 — reference. Manifest fields not applied** (H2, H3). A floor
+or ceiling with `bounds_exclusive` answered `incompatible` on an accepted
+value; `absent_means`, the operators an attribute admits, `identifying` and
+the held point of a non-range shape were ignored. Property: every shape,
+operator, held and asked value and absent case of the manifests, against an
+oracle written from `profiles/FORMAT.md`, on both implementations
+(`test_manifest_fields.py`, 1,403 Python cases and 42 TypeScript groups; 622
+failed on the old code). The TypeScript engine had the same defect on a
+held point under `bounds_exclusive`, corrected and declared in its README.
+
+**R-04 — both. A configuration error of the budget was observable** (H4,
+second review point 1). A budgeted value outside the hypothesis space, or
+missing, was answered `declined` or silenced mid-session, so the peer
+learned that it was out of range. The check now runs before a session under
+the profile sends anything and raises to the operator. Section 24.3 names
+the missing value and the second model; Section 21.1 says that every
+budgeted attribute holds a modelled value. Property: every value in and
+around each budgeted space, present and absent, as initiator and responder
+(`test_budget_configuration.py`, 4,530 cases, 2,242 failing on the old
+code). Interop scenarios `co-investment-range-outside-model-responder`
+(the second review's ticket range of 15,000 to 49,999 against a question at
+25,000), `co-investment-range-outside-model-initiator` and
+`co-investment-budgeted-value-absent`: nothing reaches the wire beyond what
+precedes the check, in the four pairings.
+
+**R-05 — reference. A `network` attribute went to any session peer** (H5).
+The audience row of 16.3 now refuses a peer outside the Agent's trust
+domain. Covered by the R-01 property.
+
+**R-06 — reference. A Handoff no consent covered was accepted** (M1). The
+recipient now closes `unsupported` before recording it. Property: every
+pair of granted and received targets (`test_session_rules.py`).
+
+**R-07 — reference. An Opportunity without the responder's report** (M2).
+The initiator emitted with no `potentially_compatible` from the peer. It
+now waits for it. Property in `test_session_rules.py`.
+
+**R-08 — reference. Consent scope and the ledger** (M3, M5). A consent
+granted attributes deeper than the session or outside their audience; the
+budget's ledger was kept per profile and Standing Interest. A grant is now
+filtered by the 16.3 rows, and one ledger serves a Standing Interest across
+profiles; a second model for the same ledger is a configuration error.
+Section 24.3 says "per profile" among what the ledger is not kept per.
+
+**R-09 — reference. `allowed_results` ignored** (M6). A result outside the
+requester's set is coarsened to `unknown` where allowed, else `declined`.
+Property: every allowed set, surface, held and asked value; each result is
+allowed or `declined` and truthful.
+
+**R-10 — both. A `never` attribute was distinguishable from an absent
+one** (M7). Both implementations answered `declined`, which is the fact
+Section 10.3 forbids reflecting. A `never` claim is now answered as a claim
+on an attribute not held: `unknown` in the core, `absent_means` under a
+profile. Section 10.3 and corpus scenario 10 changed. Property in
+`test_manifest_fields.py` and `test_review_findings.py`.
+
+**R-11 — text, both. "Before qualification" in whose view** (M10).
+Section 14.5 now reads it in each side's own view: a requester does not
+send, a responder not yet qualified answers `declined`. The reference
+raised in both roles; it now raises as requester and declines as responder.
+
+**R-12 — text, reference. Identifying attributes in the core** (M12).
+`principal_name` and `organisation_name`, used by the examples, are
+identifying in the core (Section 10.6), in both implementations.
+
+**R-13 — text, both. `equals`** (M13). Section 14.2 defines it: equal
+values `compatible`; unequal scalars unrelated in the responder's hierarchy
+`incompatible`; a set, a range or related places `unknown`. Both
+implementations closed sessions on a set holding the asked value. Property
+on both (`test_claim_reading.py`).
+
+**R-14 — text, reference. Dependency claims without the feature** (M14).
+Section 19.1: answered `unknown`. The reference evaluated them.
+
+**R-15 — text, TypeScript. What a request may not contain** (M11). Section
+14.3 now says which values a request may not name: a value the requester
+holds as `local` or gated, whole or as a pinned point. The reference's rule
+is kept and the TypeScript engine aligned to it. Property on both.
+
+**R-16 — text. The hierarchy rule tells more than the set reading** (M8).
+"Strictly less" is removed from Section 14.2; the distinction between
+`unknown` and `incompatible` is listed in 24.3 among what the budget does
+not bound.
+
+**R-17 — text. The shape of authority through `declined` and
+`pending_principal_approval`** (M9). Section 16.3 states the channel and
+why it is accepted for `DISCLOSE` and `INTRODUCE`; 24.3 lists it.
+
+**R-18 — text. References to 0.1 in the normative text** (F1). They name
+this document or 0.2, and Section 26 says the vocabularies are closed in
+0.2 with the feature it adds.
+
+**R-19 — text. The A2A reference** (F2). Section 22 cites §4.4.3 and §4.4.4
+of the A2A specification, and §4.6 for extensions in general.
+
+**R-20 — text. Stage 6 against 14.4** (F3). A `principal_approval` gate is
+met by consent or by the provisional `DisclosureResponse`.
+
+**R-21 — text. Whether the budget is required** (F4). Section 24.3: a
+profile that declares a budget binds every implementation of it, which
+applies the budget or declines every claim on the budgeted attributes. The
+deployment requirements of Section 23 are left as written; they bind a
+deployment and are not tested.
+
+**R-22 — open. Supersession and the ledger** (F5). Whether a new version of
+a Standing Interest keeps the ledger is not decided. Keeping it when the
+value changes would make the value fall outside the stored model or let the
+ledger mix two values; resetting it reopens the probing it bounds. Recorded
+for the composition question of `spec/open-problems.md`.
+
+**R-23 — known deviation. The reference does not qualify by itself** (F6).
+`qualify()` is called by the harness and the examples, not by the Agent
+after each evaluation as Section 17.3 asks. The TypeScript engine does it.
+Not changed in 0.2.
+
+**R-24 — note. The default class and coarsening** (F7). Under the default
+`evaluation_only` class, a session on unclassified attributes cannot
+qualify in the reference. Conforming; noted for whoever writes an example.
+
+**R-25 — text. A narrowed `granted_scope`** (F8). Listed in 24.3 among what
+the budget does not bound.
+
+**R-26 — reference. Stale metadata** (F9). The package version, the
+implementation notices and the interop README named 0.1; the docstring of
+`evaluation.py` cited a former rule. Updated.
+
+**R-27 — second review, other points.** The second review also asked that
+the README's promise be stated more narrowly, that the README stop naming
+0.1.2 as current, that the status of the schemas be stated, that a short
+guide to 0.2 be written and that the suites run in continuous integration.
+These belong to the publication of 0.2 and are not made in the draft.

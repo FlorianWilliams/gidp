@@ -84,10 +84,28 @@ implementations against each other found in December 2026.
   carries `gidp/0.2`, the token of the 0.2 draft, and the built-in `core`
   profile binds to it. The harness in `../interop/` checks every message
   against the token stated in Section 14 of the draft.
+- the corrections that follow the review of the 0.2 draft
+  (`impl/SPEC-ISSUES.md`, R-01 to R-27). In `src/budget.ts`,
+  `src/agent.ts` and `interop/peer.ts`: a budgeted value that is missing
+  or outside the declared model raises `ConfigurationError` when a session
+  is opened or a SessionOpen received, before anything is sent, instead of
+  a `declined` mid-session (R-04); the harness peer reports it as a
+  configuration error. In `src/agent.ts`: a claim on a `never` attribute is
+  answered as a claim on an attribute not held, and the §10.3 test of
+  `tests/unit.ts` now expects `unknown` (R-10). In `src/evaluate.ts`:
+  under `bounds_exclusive`, a held point and the floor or ceiling its shape
+  makes of it keep the point (R-02); `equals` is compatible on equal
+  values, unknown when either side is a set or range or the two values are
+  related in the hierarchy, incompatible otherwise (R-13);
+  `principal_name` and `organisation_name` are identifying in the core
+  (R-12); and `privateFragment` takes the claim's key and refuses a value
+  the agent holds for that key as `local` or gated, whole or as a pinned
+  point, as the reference does (R-15). Each is tested from the reference's
+  suite, against the same oracle, through `impl/tests/support/`.
 
 Apart from those, nothing in `src/` other than the blind runner, and
-nothing in `tests/` other than the four tests named above and the
-fixtures and amounts of `tests/demo.ts`, was changed.
+nothing in `tests/` other than the tests and fixture named above and
+the fixtures and amounts of `tests/demo.ts`, was changed.
 
 ## Run
 

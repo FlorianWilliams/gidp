@@ -1,6 +1,6 @@
 # Implementation status
 
-This page records the known implementations of GIDP 0.1, in the spirit of
+This page records the known implementations of GIDP 0.1 and of the 0.2 draft, in the spirit of
 RFC 7942: what exists, who wrote it, how far it goes, and what it showed
 about the specification. It is not an endorsement and not a conformance
 certificate. Implementers are invited to add theirs.

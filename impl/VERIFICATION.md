@@ -27,7 +27,7 @@ Each guarantee is tested against an oracle that does not share the code of
 the control it checks: for every candidate value, a responder holding that
 value is rebuilt and the same claims are replayed through the real Agent.
 
-| Guarantee | Specification | Test in `test_guarantees.py` | Defects it would have caught |
+| Guarantee | Specification | Test (in `test_guarantees.py` unless a file is named) | Defects it would have caught |
 |---|---|---|---|
 | Under a lattice, two values whose bounds fall in the same cells receive the same answers to every question, under every operator | 24.3 | `test_no_question_distinguishes_values_in_the_same_cells` (scalars, thresholds, ranges) | P-03, P-05 |
 | A value the lattice cannot cover raises, on every question | 24.3 | `test_a_value_the_lattice_cannot_cover_raises_on_every_question` | P-07 |
@@ -40,6 +40,12 @@ value is rebuilt and the same claims are replayed through the real Agent.
 | Every request the reference sends expires before its session, read as the earlier of the SessionOpen and SessionAccept deadlines | 17.2 | `test_a_request_expires_before_the_session_it_belongs_to` | E-21 |
 | A value narrower than the one held is answered compatible where the manifest types the attribute's general value as an accepted set, unknown otherwise | 14.2, 21 | `test_a_general_value_is_answered_as_the_manifest_types_it` | E-22 |
 | A Handoff level whose evidence the recipient cannot verify is treated as absent, the Handoff stands, and the recipient reports exactly those levels | 16.2, 14.7 | `test_an_unevidenced_level_is_treated_as_absent_and_signalled` | E-16 |
+| A disclosure is answered in the order of 16.3 under every authority level, gate, surface, audience and depth, and a pending one is answered by the Principal's decision | 14.4, 16.3 | `test_disclosure_order.py` | R-01, R-05 |
+| A claim under a profile is answered as the manifest's shape, operators, `absent_means` and `bounds_exclusive` say, by both implementations | 21.1 | `test_manifest_fields.py` | R-02, R-03 |
+| A session under a budgeted profile starts exactly when the budget models every budgeted value; otherwise nothing is sent | 24.3 | `test_budget_configuration.py` | R-04 |
+| Handoff, Opportunity, consent scope, the shared ledger, `allowed_results`, dependency claims without the feature, and qualification in each side's view | 14.3, 14.5, 14.6, 14.7, 19.1, 24.3 | `test_session_rules.py` | R-06 to R-09, R-11, R-14 |
+| A request names no value its sender holds; the core's identifying attributes; `equals`, on both implementations | 10.6, 14.2, 14.3 | `test_claim_reading.py` | R-12, R-13, R-15 |
+| A `never` attribute is answered as one not held | 10.3 | `test_manifest_fields.py`, `test_review_findings.py` | R-10 |
 
 Each row was checked by restoring the defective code and confirming that
 the test fails.

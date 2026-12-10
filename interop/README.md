@@ -33,8 +33,8 @@ adapter, not at the protocol.
 
 - `conformance/scenarios/`: the conformance corpus, read with the grammar
   of `conformance/README.md`. Scenarios 14 and 15 test the 0.2
-  session-model draft; the TypeScript implementation is written to 0.1, and
-  the harness reports them separately.
+  session-model draft; both implementations now follow it, and the
+  harness reports them separately.
 - `interop/scenarios/`: sessions declared under a profile (the
   co-investment profile and the three exploration verticals), in the same
   grammar plus a top-level `profile` field, the profile id declared in
@@ -54,7 +54,7 @@ receiving Principal, the corpus convention for `approval_required`.
 |---|---|
 | Corpus, 0.1 (15 scenarios × 4) | 60 of 60 |
 | Corpus, 0.2 draft (2 × 4) | 8 of 8 |
-| Co-investment profile, the reference vertical (5 × 4) | 20 of 20 |
+| Co-investment profile, the reference vertical (8 × 4) | 32 of 32 |
 | Executive succession, exploration (2 × 4) | 8 of 8 |
 | Recruiting, exploration (5 × 4) | 20 of 20 |
 | B2B procurement, exploration (3 × 4) | 12 of 12 |
