@@ -126,9 +126,10 @@ class Agent:
     #: Optional features this implementation supports (Section 14.1). The
     #: bilateral core is implied and is never declared. Section 19.1: only
     #: `excludes` must be supported by every implementation; `provides`,
-    #: `requires` and `conditional_on` require this feature.
+    #: `requires` and `conditional_on` require this feature. The 0.2 draft
+    #: adds `desired_claims` (E-25).
     supported_features: set[Feature] = field(
-        default_factory=lambda: {Feature.DEPENDENCY_PRIMITIVES}
+        default_factory=lambda: {Feature.DEPENDENCY_PRIMITIVES, Feature.DESIRED_CLAIMS}
     )
 
     session: Session | None = None
@@ -362,6 +363,19 @@ class Agent:
             return evaluate_claim(interest, candidate), True
         return evaluate_claim(interest, claim, self._accepts_narrower(claim.key)), False
 
+    def _check_desired(self, claims: list[Claim]) -> None:
+        """A desired claim travels only where the feature is in force
+        (Section 14.1; 0.2 draft, E-25)."""
+        assert self.session is not None
+        if Feature.DESIRED_CLAIMS in self.session.features:
+            return
+        marked = [c.claim_id for c in claims if c.desired]
+        if marked:
+            raise ProtocolError(
+                f"claims {marked} are marked desired, and the session has not "
+                "agreed the desired_claims feature (14.1)"
+            )
+
     def _accepts_narrower(self, key: str) -> bool:
         """Whether the session's profile types a general value of this
         attribute as an accepted set (FORMAT.md; E-22)."""
@@ -439,6 +453,7 @@ class Agent:
                     f"claim {claim.claim_id!r} on {claim.key!r} carries this "
                     f"side's own private value of {leaked!r} (14.3)"
                 )
+        self._check_desired(claims)
         withdrawn = [cid for c in claims for cid in c.supersedes]
         self.session.check_supersedes("sent", withdrawn)
         request = CompatibilityRequest(
@@ -547,6 +562,7 @@ class Agent:
         self.session.note_compatibility()
         outcomes: list[ClaimOutcome] = []
         requires: list[str] = []
+        self._check_desired(request.claims)
         self.session.withdraw(
             "received", [cid for claim in request.claims for cid in claim.supersedes]
         )
@@ -603,7 +619,9 @@ class Agent:
                 # Opportunity (Section 14.6).
                 values = claim.value if isinstance(claim.value, list) else [claim.value]
                 self.session.note_dependency(*[str(v) for v in values])
-            if result is ClaimResult.REQUIRES_DISCLOSURE:
+            if result is ClaimResult.REQUIRES_DISCLOSURE and not claim.desired:
+                # A desired claim is not an entry condition (E-25): the
+                # disclosure it would need is not outstanding.
                 requires.append(claim.key)
             self._log(
                 "claim_answered",

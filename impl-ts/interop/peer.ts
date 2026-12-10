@@ -50,7 +50,7 @@ function handle(cmd:any):unknown{
    agent=new Agent(role,makeInterest(`si:${role}`,cmd.setup??{},false),link,profile?{profile,...budget,...truthful,...side}:{});
    return {};
   }
-  case 'open':session=need().open(peer,{purpose:cmd.purpose,max_depth:cmd.max_depth,profile:cmd.profile_id??'core'});return {};
+  case 'open':session=need().open(peer,{purpose:cmd.purpose,max_depth:cmd.max_depth,profile:cmd.profile_id??'core',...(cmd.features?{features:cmd.features}:{})});return {};
   case 'ask':return {request_id:need().ask(sid(),cmd.claims).request_id};
   case 'request_disclosure':return {request_id:need().requestDisclosure(sid(),cmd.attribute,cmd.purpose).request_id};
   case 'request_consent':return {request_id:need().requestConsent(sid(),cmd.action,cmd.scope??[]).request_id};

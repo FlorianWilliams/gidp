@@ -204,6 +204,8 @@ class Feature(str, Enum):
     """Optional features declared in SessionOpen (Section 14.1)."""
 
     DEPENDENCY_PRIMITIVES = "dependency_primitives"
+    #: 0.2 draft (E-25): a claim may be marked `desired`.
+    DESIRED_CLAIMS = "desired_claims"
     MULTI_PARTY = "multi_party"
 
 

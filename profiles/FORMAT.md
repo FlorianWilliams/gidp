@@ -134,6 +134,12 @@ of specification Section 15.2 directly):
 - `opportunity_meaning`: one sentence stating what a qualified Opportunity
   asserts under this profile, and no more.
 
+  A value that depends on another attribute (a price that falls with the
+  volume ordered) is not a schedule in the manifest: the other attribute
+  is a qualification attribute like any other, and the value is asked for
+  the amount of it the asker states. Schedules are a term of the
+  negotiation that follows qualification (E-26).
+
 **`budget`**: what the profile declares to the information budget of
 Section 24.3. A bit budget bounds a posterior, and a posterior needs a
 hypothesis space and a prior; a manifest that gives only a number of bits

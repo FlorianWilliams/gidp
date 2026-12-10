@@ -2,7 +2,7 @@ import {BudgetStore} from './budget.ts';
 import {validateWire} from './schema.ts';
 import {candidate,coarsen,exposure,granularity,held,hierarchy,identity,parseClass,policyOf,privateFragment,truthful,valueOf} from './evaluate.ts';
 import {canonical,clone,CORE,LEVELS,RESULTS,unique} from './types.ts';
-import type {Accept,Answer,Ask,Claim,CloseReason,Consent,ConsentAction,Decision,Disclosure,Disclose,Fixture,Handoff,IdentityStatus,Interest,JSONValue,Level,Open,Opportunity,Profile,Request,Response,Result,Role,State,Status,Wire} from './types.ts';
+import type {Accept,Answer,Ask,Claim,CloseReason,Consent,ConsentAction,Decision,DesiredTally,Disclosure,Disclose,Fixture,Handoff,IdentityStatus,Interest,JSONValue,Level,Open,Opportunity,Profile,Request,Response,Result,Role,State,Status,Wire} from './types.ts';
 
 export interface Connection {send(from:string,to:string,message:Wire):void; note(agent:string,event:string,detail:unknown):void; now():number; retainsValues:boolean;}
 export interface Proposition {sender:string;claim:Claim;result?:Result;active:boolean;requires:string[]}
@@ -33,6 +33,7 @@ export class Refusal extends Error {rule:string;constructor(rule:string,message:
 const allowedProbe=new Set<State>(['PROBING','DISCLOSURE_PENDING','CONSENT_PENDING','QUALIFIED','CONSENTED']);
 const allowedRequest=new Set<State>(['PROBING','QUALIFIED','CONSENTED']);
 const propositionKey=(sender:string,id:string)=>canonical([sender,id]);
+const SUPPORTED_FEATURES=['dependency_primitives','desired_claims'];
 const terminal=(m:Response)=>m.type==='DisclosureResponse'?['granted','declined'].includes(m.status):m.type==='ConsentResponse'?m.status!=='pending_principal_approval':true;
 
 export class Agent {
@@ -43,7 +44,7 @@ export class Agent {
  constructor(id:string,interest:Interest,bus:Connection,options:AgentOptions={}){
   this.id=id;this.interest=interest;this.bus=bus;this.options=options;this.profiles.set('core',CORE);
   if(options.profile)this.profiles.set(options.profile.profile.id,options.profile);
-  if(options.features?.some(f=>f!=='dependency_primitives'))throw new Refusal('§19.2','This implementation supports only the bilateral dependency_primitives feature');
+  if(options.features?.some(f=>!SUPPORTED_FEATURES.includes(f)))throw new Refusal('§19.2','This implementation supports only the bilateral dependency_primitives feature and the 0.2 desired_claims feature');
   if(!Object.hasOwn(interest.policy,'principal_identity'))throw new Refusal('§10.6','principal_identity requires its own policy');
   for(const [k,v] of Object.entries(interest.policy))for(const c of typeof v==='string'?[v]:Object.values(v)){
    const pc=parseClass(c);if((k==='principal_identity'||options.profile?.attributes[k]?.identifying)&&exposure[pc.surface]<3)throw new Refusal('§10.6','identity surface is too exposed');
@@ -123,6 +124,8 @@ export class Agent {
  private recordClaims(s:Session,r:Ask,sender:string){
   const ids=new Set<string>(),withdraw=new Set<string>();
   for(const c of r.claims){
+   // 0.2 draft (E-25): a desired claim travels only where the feature is in force.
+   if(c.desired&&!s.features.includes('desired_claims'))this.refuse('§14.1','desired claim without the desired_claims feature');
    const k=propositionKey(sender,c.claim_id);if(ids.has(k)||s.propositions.has(k))this.refuse('§14.2','claim_id already used by sender');ids.add(k);
    for(const old of c.supersedes??[]){const ok=propositionKey(sender,old),p=s.propositions.get(ok);if(!p||!p.active||(!p.result&&!this.expiredUnanswered(s,sender,old))||p.result==='incompatible'||withdraw.has(ok))this.refuse('§14.2','Invalid supersedes');withdraw.add(ok);}
   }
@@ -141,8 +144,10 @@ export class Agent {
   return false;
  }
  private standing(s:Session){return[...s.propositions.values()].filter(p=>p.active);}
+ // 0.2 draft (E-25): a desired proposition is not an entry condition.
+ private conditions(s:Session){return this.standing(s).filter(p=>!p.claim.desired);}
  private eligibility(s:Session):boolean{
-  const props=this.standing(s);if(!props.length||s.pending.size||!props.some(p=>p.result==='compatible')||props.some(p=>!['compatible','conditionally_compatible'].includes(p.result??'')||p.requires.some(k=>!s.received.has(k))))return false;
+  const props=this.conditions(s);if(!props.length||s.pending.size||!props.some(p=>p.result==='compatible')||props.some(p=>!['compatible','conditionally_compatible'].includes(p.result??'')||p.requires.some(k=>!s.received.has(k))))return false;
   const keys=new Set(props.map(p=>p.claim.key));
   if(unique([...s.profile.qualification.required_dimensions,...this.interest.required_dimensions]).some(k=>!keys.has(k)))return false;
   for(const joint of s.profile.qualification.joint_predicates??[]){
@@ -155,7 +160,7 @@ export class Agent {
   return true;
  }
  status(s:Session):Status{
-  if(this.standing(s).some(p=>p.result==='incompatible'))return'incompatible';
+  if(this.conditions(s).some(p=>p.result==='incompatible'))return'incompatible';
   if(s.phase==='CLOSED')return'closed';
   if(s.qualified)return'potentially_compatible';
   if(this.eligibility(s)&&(this.id!==s.initiator||s.lastResponderStatus==='potentially_compatible'))return'potentially_compatible';
@@ -185,10 +190,15 @@ export class Agent {
  }
  private contingencies(s:Session):string[]{return unique([...this.ownContingencies(s),...s.peerContingencies,...s.learnedDependencies]).sort();}
  private build(s:Session):Opportunity{
-  const props=this.standing(s),keys=unique(props.map(p=>p.claim.key)).sort();
+  const props=this.conditions(s),keys=unique(props.map(p=>p.claim.key)).sort();
+  const desired:Partial<Record<'initiator'|'responder',DesiredTally>>={};
+  for(const p of this.standing(s).filter(p=>p.claim.desired&&p.result!==undefined)){
+   const role=p.sender===s.initiator?'initiator':'responder',t=desired[role]??={asked:0,compatible:0,conditionally_compatible:0};
+   t.asked++;if(p.result==='compatible')t.compatible++;if(p.result==='conditionally_compatible')t.conditionally_compatible++;
+  }
   return{...this.envelope('Opportunity',s),structure:s.purpose,evaluated_dimensions:keys.length,compatible_dimensions:keys.filter(k=>props.filter(p=>p.claim.key===k).every(p=>p.result==='compatible')).length,
    open_conditions:keys.filter(k=>props.some(p=>p.claim.key===k&&p.result==='conditionally_compatible')),contingent_on:this.contingencies(s),
-   identity_status:{initiator:s.identity[s.initiator],responder:s.identity[s.initiator===this.id?s.peer:this.id]}};
+   identity_status:{initiator:s.identity[s.initiator],responder:s.identity[s.initiator===this.id?s.peer:this.id]},...(Object.keys(desired).length?{desired}:{})};
  }
  qualify(id:string):boolean {return this.settle(this.session(id));}
  private settle(s:Session):boolean {
@@ -232,7 +242,8 @@ export class Agent {
      else result=evaluate(valueOf(this.interest,c.key));
     }
    }
-   p.result=result;p.requires=requires;return{claim_id:c.claim_id,key:c.key,result};
+   // A desired claim is not an entry condition (E-25): the disclosure it would need is not outstanding.
+   p.result=result;p.requires=c.desired?[]:requires;return{claim_id:c.claim_id,key:c.key,result};
   });
   rec.terminal=true;rec.hold=false;
   const m:Answer={...this.envelope('CompatibilityResponse',s),request_ref:r.request_id,results,session_status:this.status(s),next:{permitted:this.permitted(s),requires:unique(results.flatMap(x=>s.propositions.get(propositionKey(s.peer,x.claim_id))!.requires))}};
@@ -306,7 +317,7 @@ export class Agent {
  private acceptOpen(s:Session,m:Open){
   if(!this.canAnswer(s,m))return;
   s.depth=(m.max_depth==='network'||this.options.maxDepth==='network')?'network':'session';
-  s.features=m.features.filter(f=>(this.options.features??['dependency_primitives']).includes(f));s.phase='PROBING';s.incoming.get(m.request_id)!.terminal=true;
+  s.features=m.features.filter(f=>(this.options.features??SUPPORTED_FEATURES).includes(f));s.phase='PROBING';s.incoming.get(m.request_id)!.terminal=true;
   const a:Accept={...this.envelope('SessionAccept',s),request_ref:m.request_id,responder:this.id,max_depth:this.options.maxDepth??'session',profile:s.profile.profile.id,features:s.features};this.send(s,a);
  }
  receive(from:string,input:unknown,opts:{hold?:boolean}={}){

@@ -39,7 +39,7 @@ state every level their outcome depends on.
 
 | Step | Meaning |
 |---|---|
-| `{"open": {"purpose", "max_depth"?}}` | A opens, B accepts. |
+| `{"open": {"purpose", "max_depth"?, "features"?}}` | A opens, B accepts. `features` lists the optional features A declares (Section 14.1), such as the 0.2 draft's `desired_claims`. |
 | `{"ask": {"from", "claims": [...], "hold"?}, "expect_results"?, "expect_status"?, "forbid_substrings"?, "expect_error"?}` | The named side sends a claims batch; the other side answers. `expect_results` matches each named claim's result; `expect_status` matches the reported `session_status`; `forbid_substrings` must not appear anywhere in the serialised response. `hold: true`: the receiver holds the request for a PROBE approval and produces no response. `expect_error: true`: the sender's own implementation must refuse to emit (a claim carrying its own private value, Section 14.3). |
 | `{"expire_ask": {}}` | The most recently held ask's `expires_at` passes with no terminal response. |
 | `{"request_disclosure": {"from", "attribute", "purpose", "hold"?, "undelivered"?}, "expect_disclosure"?, "forbid_substrings"?}` | `expect_disclosure` is the response status (`granted`, `declined`, `pending_principal_approval`, ...). `hold`: no response yet; `undelivered`: the request has left the sender and not reached the receiver. |
@@ -50,7 +50,7 @@ state every level their outcome depends on.
 | `{"qualify": {"role", "expect"}}` | The role's qualification conditions are re-evaluated; `expect` is whether the role is **QUALIFIED after this step**. An implementation that re-evaluates on its own after every event (Section 17.2) may treat the step as a no-op: the assertion is on the state, not on who triggered it. |
 | `{"opportunities": {"role", "expect"}}` | The number of Opportunities the role has emitted in the session so far; this is the observable form of "qualification is reached at most once". |
 | `{"state": {"role", "expect"}}` / `{"status": {"role", "expect"}}` | Assert the session state / the locally computed `session_status`. `expect` may be a list: any listed value conforms (used where the specification permits more than one outcome). |
-| `{"opportunity": {"role", "expect_contingent_on"?, "forbid_substrings"?}}` | The role builds its Opportunity; assertions apply to the serialised object. |
+| `{"opportunity": {"role", "expect_contingent_on"?, "expect_desired"?, "forbid_substrings"?}}` | The role builds its Opportunity; assertions apply to the serialised object. `expect_desired` is its `desired` tally (0.2 draft, E-25), `{}` when absent. |
 | `{"handoff": {"from", "target", "expect_error"?, "expect_recipient_error"?}}` | `target` is the Section 14.7 object (`{"kind": "protocol", "protocol_ref": …}`); a handoff consent's scope names its `protocol_ref`. `expect_error: true`: the implementation must refuse to emit. `expect_recipient_error: true`: the recipient must refuse it. |
 
 Matching is **partial**: fields a step does not name are unconstrained.

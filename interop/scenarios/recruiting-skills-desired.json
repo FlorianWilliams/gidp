@@ -1,0 +1,329 @@
+{
+  "scenario": "recruiting-skills-desired",
+  "profile": "gidp.profile.recruiting",
+  "roles": {
+    "A": "candidate",
+    "B": "employer"
+  },
+  "spec": [
+    "14.2",
+    "15.2",
+    "21"
+  ],
+  "notes": "Under the 0.2 desired_claims feature (E-25), the employer asks python as a condition and rust and go as desired skills. The candidate holds python and go: rust is answered incompatible and the session stays open, the session qualifies, and the Opportunity reports for the employer two desired claims, one answered compatible.",
+  "setup": {
+    "A": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql",
+          "go"
+        ],
+        "location": [
+          "france"
+        ],
+        "work_mode": [
+          "hybrid",
+          "remote"
+        ],
+        "salary_eur": 70000,
+        "start_weeks": 8
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    },
+    "B": {
+      "conditions": {
+        "role_family": "software_engineering",
+        "seniority": "senior",
+        "skills": [
+          "python",
+          "sql"
+        ],
+        "location": [
+          "paris"
+        ],
+        "work_mode": [
+          "hybrid"
+        ],
+        "salary_eur": 119999,
+        "start_weeks": 12
+      },
+      "hierarchies": {
+        "location": {
+          "paris": "france",
+          "lyon": "france",
+          "france": "europe",
+          "berlin": "germany",
+          "munich": "germany",
+          "germany": "europe",
+          "amsterdam": "netherlands",
+          "netherlands": "europe",
+          "london": "uk",
+          "uk": "europe"
+        }
+      },
+      "policy": {
+        "role_family": "discovery",
+        "seniority": "discovery",
+        "location": "discovery",
+        "work_mode": "discovery",
+        "skills": "session",
+        "salary_eur": "session",
+        "start_weeks": "session"
+      },
+      "authority": {
+        "PROBE": true,
+        "DISCLOSE": true,
+        "INTRODUCE": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "open": {
+        "purpose": "recruiting",
+        "features": [
+          "desired_claims"
+        ]
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a1",
+            "key": "role_family",
+            "operator": "equals",
+            "value": "software_engineering"
+          },
+          {
+            "claim_id": "a2",
+            "key": "seniority",
+            "operator": "equals",
+            "value": "senior"
+          },
+          {
+            "claim_id": "a3",
+            "key": "location",
+            "operator": "intersects",
+            "value": [
+              "france"
+            ]
+          },
+          {
+            "claim_id": "a4",
+            "key": "work_mode",
+            "operator": "intersects",
+            "value": [
+              "remote",
+              "hybrid"
+            ]
+          },
+          {
+            "claim_id": "a5",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 85000
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a2",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a3",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a4",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "a5",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "open"
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": false
+      }
+    },
+    {
+      "ask": {
+        "from": "B",
+        "claims": [
+          {
+            "claim_id": "b1",
+            "key": "salary_eur",
+            "operator": "compatible_with",
+            "value": 85000
+          },
+          {
+            "claim_id": "b2",
+            "key": "location",
+            "operator": "intersects",
+            "value": [
+              "paris"
+            ]
+          },
+          {
+            "claim_id": "b3",
+            "key": "skills",
+            "operator": "intersects",
+            "value": [
+              "python"
+            ]
+          },
+          {
+            "claim_id": "b4",
+            "key": "skills",
+            "operator": "intersects",
+            "value": [
+              "rust"
+            ],
+            "desired": true
+          },
+          {
+            "claim_id": "b4g",
+            "key": "skills",
+            "operator": "intersects",
+            "value": [
+              "go"
+            ],
+            "desired": true
+          },
+          {
+            "claim_id": "b5",
+            "key": "start_weeks",
+            "operator": "overlaps",
+            "value": {
+              "min": 0,
+              "max": 10
+            }
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "b1",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "b2",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "b3",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "b4",
+          "result": "incompatible"
+        },
+        {
+          "claim_id": "b4g",
+          "result": "compatible"
+        },
+        {
+          "claim_id": "b5",
+          "result": "compatible"
+        }
+      ]
+    },
+    {
+      "status": {
+        "role": "B",
+        "expect": "potentially_compatible"
+      }
+    },
+    {
+      "ask": {
+        "from": "A",
+        "claims": [
+          {
+            "claim_id": "a6",
+            "key": "role_family",
+            "operator": "equals",
+            "value": "software_engineering"
+          }
+        ]
+      },
+      "expect_results": [
+        {
+          "claim_id": "a6",
+          "result": "compatible"
+        }
+      ],
+      "expect_status": "potentially_compatible"
+    },
+    {
+      "qualify": {
+        "role": "B",
+        "expect": true
+      }
+    },
+    {
+      "qualify": {
+        "role": "A",
+        "expect": true
+      }
+    },
+    {
+      "opportunities": {
+        "role": "A",
+        "expect": 1
+      }
+    },
+    {
+      "opportunity": {
+        "role": "A",
+        "expect_desired": {
+          "responder": {
+            "asked": 2,
+            "compatible": 1,
+            "conditionally_compatible": 0
+          }
+        }
+      }
+    }
+  ]
+}

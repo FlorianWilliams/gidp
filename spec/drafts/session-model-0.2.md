@@ -1,14 +1,15 @@
-# The session model in three axes (0.2 draft, revision 6)
+# The session model in three axes (0.2 draft, revision 7)
 
 Status: draft for GIDP 0.2. The 0.1 state machine (specification, Section
 17.2) remains normative until 0.2 is published. The reference
 implementation runs on this model with the 0.1 states kept as derived
 views; reproducing 0.1's observable behaviour (every transition, refusal
 and emission) is the model's objective, and the conformance corpus is
-its current verification. Four rules in this revision depart from 0.1
+its current verification. Five rules in this revision depart from 0.1
 equivalence with new 0.2 semantics, and are marked as such where they
 appear: the deadline semantics, the supersession of an expired claim,
-the Handoff quiescence barrier, and the authority a Handoff carries.
+the Handoff quiescence barrier, the authority a Handoff carries, and the
+desired claim.
 
 ## The model
 
@@ -245,6 +246,38 @@ recipient's own values.
 
 The recipient's 0.1 state rule is unchanged: a Handoff that arrives in an
 earlier state is still refused with `reason: unsupported`, as above.
+
+## Desired claims (E-25, 0.2 semantics)
+
+Every claim of 0.1 is a condition: one `incompatible` closes the session
+(Section 17.2) and every standing proposition enters the entry conditions
+(Section 15.2). A requirement that is wanted but not demanded, a skill an
+employer would like and does without, cannot be asked without making it a
+condition, so it is either asked as one or left out of the session.
+
+0.2 adds an optional feature, `desired_claims`, declared in SessionOpen
+and agreed in SessionAccept like any other (Section 14.1), and an
+optional field of Claim, `desired`, which only a session where the
+feature is in force admits. A responder answers a desired claim exactly
+as any other: the same evaluation, the same Disclosure Policy, the same
+budget. What changes is what the result does:
+
+- a desired proposition is not part of the entry conditions: its result,
+  whatever it is, neither enables nor prevents qualification, does not
+  examine a required dimension and does not satisfy a joint predicate;
+- an `incompatible` on it does not close the session;
+- an unanswered desired claim is still an outstanding request, and the
+  initiator does not emit over it (Section 14.6, S-59);
+- it counts in neither `evaluated_dimensions` nor `compatible_dimensions`.
+  The Opportunity carries instead, under `desired`, for each role that
+  asked desired claims, how many it asked and how many were answered
+  `compatible`, over the standing propositions.
+
+The supersession rule is unchanged: an `incompatible` desired result is
+not withdrawn, so a desired claim does not open a bisection path that a
+condition would close (Section 24.3). A Principal's threshold (three of
+five desired skills, say) belongs to its Standing Interest and is applied
+to the Opportunity locally; it never travels.
 
 ## The bounded wait the concurrency rule keeps
 

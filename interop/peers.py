@@ -60,6 +60,7 @@ from gidp.vocab import (  # noqa: E402
     Authority,
     CloseReason,
     ConsentAction,
+    Feature,
     SessionStatus,
     Surface,
 )
@@ -210,6 +211,7 @@ class PyPeer:
             purpose=cmd["purpose"],
             max_depth=Surface(cmd.get("max_depth", "session")),
             profile=cmd.get("profile_id", "core"),
+            features=[Feature(f) for f in cmd.get("features", [])],
         )
         self._send(out, message)
         self._apply_required_dimensions()

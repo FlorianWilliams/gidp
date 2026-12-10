@@ -38,12 +38,13 @@ import enum
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from .objects import (
     ClaimOutcome,
     CompatibilityResponse,
     ConsentResponse,
+    DesiredTally,
     DisclosureResponse,
     Handoff,
     Opportunity,
@@ -180,6 +181,8 @@ class Session:
     #: Proposition -> (key, operator, canonical value), for the claims this
     #: side sent or received; what a joint predicate is checked against.
     claim_of: dict[str, tuple[str, str, str]] = field(default_factory=dict)
+    #: Propositions marked `desired` (0.2 draft, E-25).
+    desired: set[str] = field(default_factory=set)
     #: request_id -> claim_ids that request withdraws, applied on its answer.
     pending_supersedes: dict[str, list[str]] = field(default_factory=dict)
     #: Attribute keys whose disclosure would resolve a requires_disclosure.
@@ -374,8 +377,11 @@ class Session:
             self.dimension_of[proposition] = outcome.key
 
     def note_claims(self, direction: str, claims: Iterable[Any]) -> None:
-        """Remember what each proposition asked, for the joint predicates."""
+        """Remember what each proposition asked, for the joint predicates,
+        and which propositions are desired (0.2 draft, E-25)."""
         for claim in claims:
+            if getattr(claim, "desired", None):
+                self.desired.add(f"{direction}:{claim.claim_id}")
             self.claim_of[f"{direction}:{claim.claim_id}"] = (
                 claim.key,
                 getattr(claim.operator, "value", str(claim.operator)),
@@ -394,6 +400,7 @@ class Session:
                 value
                 for proposition, (key, operator, value) in self.claim_of.items()
                 if proposition.startswith(f"{direction}:")
+                and proposition not in self.desired
                 and key == predicate.key
                 and operator == predicate.operator
                 and self.results.get(proposition) is ClaimResult.COMPATIBLE
@@ -574,7 +581,10 @@ class Session:
         if self.phase is Phase.CLOSED:
             return SessionStatus.CLOSED
 
-        values = list(self.results.values())
+        # 0.2 draft (E-25): a desired proposition is not an entry condition;
+        # its result neither closes the session nor enables qualification.
+        conditions = self._conditions()
+        values = list(conditions.values())
 
         if ClaimResult.INCOMPATIBLE in values:
             return SessionStatus.INCOMPATIBLE
@@ -596,7 +606,7 @@ class Session:
         # non-qualifying result prevents qualification, so that an
         # Opportunity never rests on silence (Section 18).
         qualifying = (ClaimResult.COMPATIBLE, ClaimResult.CONDITIONALLY_COMPATIBLE)
-        covered = {self._dimension(p) for p in self.results}
+        covered = {self._dimension(p) for p in conditions}
         qualifies = (
             bool(values)
             and not self.outstanding_requires
@@ -664,10 +674,36 @@ class Session:
         return sorted(
             {
                 self._dimension(proposition)
-                for proposition, result in self.results.items()
+                for proposition, result in self._conditions().items()
                 if result is ClaimResult.CONDITIONALLY_COMPATIBLE
             }
         )
+
+    def _conditions(self) -> dict[str, ClaimResult]:
+        """The standing results that are entry conditions: every one but
+        the desired propositions (0.2 draft, E-25)."""
+        return {p: r for p, r in self.results.items() if p not in self.desired}
+
+    def desired_tally(self) -> dict[Literal["initiator", "responder"], DesiredTally]:
+        """Per role, the desired claims it asked that stand, and how many
+        were answered `compatible` (0.2 draft, E-25)."""
+        tally: dict[Literal["initiator", "responder"], DesiredTally] = {}
+        for direction in ("sent", "received"):
+            asked = [p for p in self.desired
+                     if p.startswith(f"{direction}:") and p in self.results]
+            if not asked:
+                continue
+            role: Literal["initiator", "responder"] = (
+                "initiator" if (direction == "sent") == self.is_initiator else "responder"
+            )
+            tally[role] = DesiredTally(
+                asked=len(asked),
+                compatible=sum(self.results[p] is ClaimResult.COMPATIBLE for p in asked),
+                conditionally_compatible=sum(
+                    self.results[p] is ClaimResult.CONDITIONALLY_COMPATIBLE for p in asked
+                ),
+            )
+        return tally
 
     def note_dependency(self, *dependencies: str) -> None:
         """Record a dependency the session cannot resolve (Section 14.6)."""
@@ -725,7 +761,7 @@ class Session:
         # asked about it; a dimension is compatible only if every proposition
         # on it is, and conditionally_compatible is not compatible.
         by_dimension: dict[str, list[ClaimResult]] = {}
-        for proposition, result in self.results.items():
+        for proposition, result in self._conditions().items():
             by_dimension.setdefault(self._dimension(proposition), []).append(result)
         compatible = sum(
             1
@@ -740,5 +776,6 @@ class Session:
             open_conditions=self.open_conditions(),
             contingent_on=self.contingent_on(),
             identity_status=identity_status,
+            desired=self.desired_tally() or None,
             expires_at=expires_at,
         )

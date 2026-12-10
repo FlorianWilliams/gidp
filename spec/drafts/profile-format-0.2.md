@@ -20,7 +20,7 @@ them one against the rest, so a `compatible` there identifies the value.
 The validator requires every candidate of a joint predicate to fit the
 budget from a fresh ledger, and no budget below `log2(n)` meets that; a
 budget of `log2(n)` never binds. Two of the three exploration manifests
-(salary, unit price) therefore declare their lattice without a budget.
+(salary, unit price) were therefore declared without a budget.
 
 Of three directions (declared candidates, a check over the candidates a
 holder of each hypothesis would ask, or an unbudgeted one-sided value
@@ -45,23 +45,31 @@ A requirement that the counterparty hold every listed value (skills,
 certifications) is a containment test. The core's `intersects` asks
 whether any asked value is held, and `equals` asks for the same set. The
 requirement is expressed one value per claim, which works, costs one claim
-per value and lets each answer be read alone. The format could let a
-manifest declare an attribute's requirement as `all_of`, which would tell
-an implementation to ask per value and to count the dimension examined
-only when each value was; or 0.2 could add a containment operator to the
-core. The second changes the closed vocabulary of operators (Section 26)
-and is the heavier choice.
+per value and lets each answer be read alone.
+
+The case that matters is narrower than containment: an opening lists more
+skills than any hire holds, and demands only some. The format is not
+where this is solved, because every claim of 0.1 is a condition whatever
+the profile. The session-model draft adds the `desired_claims` feature and
+a `desired` mark on a claim: a desired claim is answered as any other, is
+not an entry condition, and is counted in the Opportunity. The recruiting
+manifest asks required skills as conditions and wanted ones as desired
+claims (scenario `recruiting-skills-desired`). No containment operator is
+added, and the closed vocabulary of operators (Section 26) is unchanged.
 
 ## A value that depends on another attribute (E-26)
 
 A supplier's floor price depends on the volume ordered, a candidate's
 salary floor sometimes on the work mode. One value per attribute cannot
-hold a schedule. A manifest can split the attribute by tier
-(`unit_price_eur_cents_10k`, `_50k`), each with its own predicate, at the
-cost of asking each tier. Whether the format should offer a declared
-dependency between two attributes, and how a budget would then be
-computed over the pair, joins the open question of correlated attributes
-in `disclosure-controls-0.2.md`.
+hold a schedule. Out of scope for 0.2: GIDP establishes whether there is
+ground for agreement, and a schedule of prices by volume is a term of the
+negotiation that follows. A manifest whose price depends on volume
+declares the volume as a qualification attribute, and the price is asked
+for the volume the buyer states. A manifest can still split the attribute
+by tier (`unit_price_eur_cents_10k`, `_50k`), each with its own predicate,
+at the cost of asking each tier. A declared dependency between two
+attributes, and a budget computed over the pair, stay with the open
+question of correlated attributes in `disclosure-controls-0.2.md`.
 
 ## What the verticals confirmed
 

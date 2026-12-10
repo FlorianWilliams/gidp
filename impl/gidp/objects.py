@@ -316,6 +316,9 @@ class Claim(Strict):
     value: Any
     claim_id: str | None = None
     supersedes: list[str] = Field(default_factory=list)
+    #: 0.2 draft (E-25), under the `desired_claims` feature: the result is
+    #: reported in the Opportunity's tally and is not an entry condition.
+    desired: bool | None = None
 
     # The schema describes the wire, where `claim_id` is required; only the
     # in-process constructor may omit it, for the Agent to fill (S-24).
@@ -428,6 +431,15 @@ class ConsentResponse(Response):
         return self
 
 
+class DesiredTally(Strict):
+    """Desired claims one role asked, and how many were answered
+    `compatible` and `conditionally_compatible` (0.2 draft, E-25)."""
+
+    asked: int
+    compatible: int
+    conditionally_compatible: int
+
+
 class Opportunity(SessionScoped):
     """One-way notification produced on PROBING -> QUALIFIED (Section 14.6)."""
 
@@ -443,6 +455,9 @@ class Opportunity(SessionScoped):
     #: bilateral discovery cannot find.
     contingent_on: list[str] = Field(default_factory=list)
     identity_status: dict[str, IdentityStatus] = Field(default_factory=dict)
+    #: 0.2 draft (E-25): per role that asked desired claims, over the
+    #: standing propositions. Absent when no desired claim was asked.
+    desired: dict[Literal["initiator", "responder"], DesiredTally] | None = None
 
 
 class HandoffTarget(Strict):

@@ -56,7 +56,7 @@ receiving Principal, the corpus convention for `approval_required`.
 | Corpus, 0.2 draft (2 × 4) | 8 of 8 |
 | Co-investment profile, the reference vertical (5 × 4) | 20 of 20 |
 | Executive succession, exploration (2 × 4) | 8 of 8 |
-| Recruiting, exploration (4 × 4) | 16 of 16 |
+| Recruiting, exploration (5 × 4) | 20 of 20 |
 | B2B procurement, exploration (3 × 4) | 12 of 12 |
 
 Scenario 09 failed with the reference as A until E-16 was corrected: the
@@ -73,7 +73,10 @@ implementations decline the same question (E-18). The fifth asks each
 side about the lead, a floor for the follower and a fact for the round
 (E-20). The fourth recruiting scenario asks the salary predicate at an
 amount its manifest does not declare; both implementations decline it,
-then answer a declared one (E-24).
+then answer a declared one (E-24). The fifth opens with the 0.2
+`desired_claims` feature: a desired skill the candidate lacks is answered
+`incompatible`, the session still qualifies, and both implementations
+report the tally in the Opportunity (E-25).
 
 ## Line protocol
 

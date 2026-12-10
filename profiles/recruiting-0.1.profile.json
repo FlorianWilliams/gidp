@@ -54,7 +54,7 @@
     },
     "skills": {
       "subject": "side_dependent",
-      "subject_note": "A fact for the candidate (the skills held), a requirement for the employer (the skills the opening needs, every one of them).",
+      "subject_note": "A fact for the candidate (the skills held), a requirement for the employer (the skills the opening needs, and those it would like).",
       "type": "set",
       "values": [
         "python",
@@ -70,7 +70,7 @@
         "intersects"
       ],
       "absent_means": "unknown",
-      "description": "`intersects` tests whether any asked skill is held. A requirement of every skill in a list is asked one skill per claim; the core has no operator for containment of a whole set."
+      "description": "`intersects` tests whether any asked skill is held. A required skill is asked one skill per claim, since the core has no operator for containment of a whole set. A skill the employer would like but does without is asked as a desired claim (0.2 draft, `desired_claims` feature, E-25): its answer is counted in the Opportunity and is not an entry condition."
     },
     "location": {
       "subject": "side_dependent",

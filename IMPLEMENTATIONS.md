@@ -69,14 +69,16 @@ adapter around the reference and the TypeScript peer were written by a
 language model. The TypeScript engine was changed where its README
 declares: it reads a value's shape and a joint predicate from the
 manifest and no longer contains code for one profile (E-20), treats an
-unevidenced Handoff level as absent (E-16), and applies the 0.2
-supersession of an expired claim.
+unevidenced Handoff level as absent (E-16), applies the 0.2
+supersession of an expired claim, declines a point predicate asked off
+its declared candidates (E-24), and supports the 0.2 desired claims
+(E-25).
 
 - 60 of 60 pairings passed on the 0.1 scenarios, 8 of 8 on the two
   scenarios of the 0.2 session-model draft, and 20 of 20 under the
   co-investment profile, one scenario spending its budget and one asking
   about the lead floor. Three exploration verticals (executive
-  succession, recruiting, B2B procurement) add eight scenarios, 32 of 32.
+  succession, recruiting, B2B procurement) add ten scenarios, 40 of 40.
 - The first run found two defects in this reference implementation
   (identifiers repeated across the two sides of a session; no way to
   declare a profile on the wire), both corrected; two scenarios whose
@@ -89,7 +91,9 @@ supersession of an expired claim.
   `incompatible` transition the reference leaves to its caller; and a
   session expiry that 0.1 names without a field. The exploration
   verticals found two defects, one in each implementation, both
-  corrected, and three questions for the profile format. Details:
+  corrected, and three questions for the profile format: declared
+candidates answer the first, desired claims the second, and the third is
+out of scope for 0.2. Details:
   `impl/SPEC-ISSUES.md`, E-13 to E-26.
 
 What this does not show: that the specification is complete, that the

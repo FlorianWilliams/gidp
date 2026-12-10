@@ -24,6 +24,18 @@
           },
           "title": "Supersedes",
           "type": "array"
+        },
+        "desired": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Desired"
         }
       },
       "required": [

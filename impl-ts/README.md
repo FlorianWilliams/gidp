@@ -73,6 +73,12 @@ implementations against each other found in December 2026.
   predicate's wire form may declare `candidates`. The engine declines the
   predicate's claim at any other amount before evaluating it
   (`candidate`); one test added to `tests/unit.ts`.
+- E-25, in `src/agent.ts`, `src/types.ts` and `interop/peer.ts`: the 0.2
+  `desired_claims` feature. A claim marked `desired` is refused outside the
+  feature, is left out of the entry conditions and of the incompatible
+  status, and is tallied per role in the Opportunity's `desired`. The
+  harness peer passes the features a scenario opens with. One test added
+  to `tests/unit.ts`, over every held set and every split of four skills.
 
 Apart from those, nothing in `src/` other than the blind runner, and
 nothing in `tests/` other than the four tests named above and the

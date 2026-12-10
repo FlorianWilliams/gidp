@@ -8,7 +8,7 @@ carefully.
 Each entry states what the specification says, what a reader cannot determine
 from it, what this implementation decided, and whether GIDP 0.1 should change.
 
-**Status, 9 December 2026.** The file holds three series. S-01 to S-64 were
+**Status, 10 December 2026.** The file holds three series. S-01 to S-64 were
 found between 23 and 29 September 2026, S-01 to S-21 while writing this
 implementation and S-22 to S-64 by external review. The reviewers were large language models, each given the specification without its drafting history or the code; human review begins with publication. All were applied before
 the specification was frozen for publication, which is why they belong to 0.1
@@ -22,7 +22,8 @@ for 0.2 in `spec/open-problems.md`. P-01 to P-09 were found on 6 October 2026
 by reviews of the published releases. E-13 to E-21 were found on 9
 December 2026 by running the two implementations against each other, and
 E-22 to E-26 the same day by three exploration verticals; both groups
-are recorded at the end of this file. The entries are kept because the record of
+are recorded at the end of this file. E-24 and E-25 were addressed on 10
+December, and E-26 was placed out of scope for 0.2. The entries are kept because the record of
 what an implementation found is evidence that the draft was tested as well
 as written, and is worth more than a clean file.
 
@@ -1652,11 +1653,29 @@ holds a requirement over a whole set; `intersects` asks whether any asked
 value is held, so one claim on the pair is `compatible` for a candidate
 holding python alone. The core expresses the requirement one value per
 claim (scenario `recruiting-skills-every-one`), and the manifest can say
-so only in prose. Open.
+so only in prose. The case in practice is the other one: an opening lists
+more skills than any hire holds, and only some are demanded. Every claim
+being a condition, a wanted skill could only be asked as a demanded one or
+left out. Addressed in the 0.2 session-model draft: under a new feature,
+`desired_claims`, a claim may be marked `desired`; it is answered as any
+other, is not an entry condition, does not close the session on
+`incompatible`, and the Opportunity reports per role how many desired
+claims were asked and how many answered `compatible` or
+`conditionally_compatible`. A threshold stays in the Principal's Standing
+Interest. Property test: every set of four skills the candidate may hold,
+every split of four asked skills into required and desired, under two
+disclosure classes; the session closes exactly when a required skill is
+missing, qualifies otherwise, and the tally matches the intersection
+computed without the library. Both implementations; scenario
+`recruiting-skills-desired`. Three mutations.
 
 **E-26 — profile format. A value that depends on another attribute.** A
 supplier's floor price depends on the volume ordered; the format holds
 one value per attribute, so a schedule of prices by volume cannot be held
 or asked. A manifest can split the attribute into one per tier, each with
 its own predicate. Recorded from the procurement manifest; not exercised
-by a scenario. Open.
+by a scenario. Out of scope for 0.2: GIDP qualifies, and a price schedule
+by volume is a term negotiated after qualification. Where a price depends
+on volume, the volume is a qualification attribute like any other, and the
+price is asked for the volume the buyer states (`profiles/FORMAT.md`).
+No protocol or format change.

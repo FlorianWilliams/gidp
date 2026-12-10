@@ -16,7 +16,7 @@ export type CloseReason = 'declined'|'incompatible'|'unsupported'|'expired'|'com
 export type ConsentAction = 'disclose_attributes'|'reveal_identity'|'establish_direct_contact'|'handoff';
 export type IdentityStatus = 'not_requested'|'pending_principal_approval'|'granted'|'declined';
 export type DisclosureStatus = 'granted'|'declined'|'pending_principal_approval'|'granted_if_verified'|'granted_if_reciprocal';
-export interface Claim {claim_id:string;key:string;operator:string;value:JSONValue;supersedes?:string[]}
+export interface Claim {claim_id:string;key:string;operator:string;value:JSONValue;supersedes?:string[];desired?:boolean|null}
 export interface Outcome {claim_id:string;key:string;result:Result}
 export interface Base {type:string;version:'gidp/0.1';session_id:string;expires_at:string}
 export interface Open extends Base {type:'SessionOpen';request_id:string;initiator:string;purpose:string;max_depth:'network'|'session';profile:string;features:string[];projection_ref?:string;trust_context?:Record<string,JSONValue>}
@@ -27,7 +27,8 @@ export interface Disclose extends Base {type:'DisclosureRequest';request_id:stri
 export interface Disclosure extends Base {type:'DisclosureResponse';request_ref:string;attribute:string;status:DisclosureStatus;value?:JSONValue;verification_required?:string[]}
 export interface Consent extends Base {type:'ConsentRequest';request_id:string;action:ConsentAction;scope:string[];reciprocal:boolean;binding_commitment:false}
 export interface Decision extends Base {type:'ConsentResponse';request_ref:string;status:'granted'|'declined'|'pending_principal_approval';granted_scope:string[]}
-export interface Opportunity extends Base {type:'Opportunity';structure:string;evaluated_dimensions:number;compatible_dimensions:number;open_conditions:string[];contingent_on:string[];identity_status:Record<'initiator'|'responder',IdentityStatus>}
+export interface Opportunity extends Base {type:'Opportunity';structure:string;evaluated_dimensions:number;compatible_dimensions:number;open_conditions:string[];contingent_on:string[];identity_status:Record<'initiator'|'responder',IdentityStatus>;desired?:Partial<Record<'initiator'|'responder',DesiredTally>>}
+export interface DesiredTally {asked:number;compatible:number;conditionally_compatible:number}
 export interface Handoff extends Base {type:'Handoff';target:{kind:'human'|'workflow'|'protocol';protocol_ref?:string};authorized_scope:Level[];evidence?:Partial<Record<Level,string>>;requires_principal_presence:boolean;contingent_on:string[]}
 export interface Close extends Base {type:'SessionClose';reason:CloseReason;request_ref?:string;ignored_scope?:Level[]}
 export type Request = Open|Ask|Disclose|Consent;

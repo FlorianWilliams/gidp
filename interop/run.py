@@ -222,6 +222,7 @@ class Run:
                 "max_depth": spec.get("max_depth", "session"),
                 "profile_id": self.profile_id,
                 "name": self.scenario["scenario"],
+                **({"features": spec["features"]} if "features" in spec else {}),
             },
         )
         if not reply["ok"]:
@@ -408,6 +409,12 @@ class Run:
                 "contingent_on",
                 sorted(spec["expect_contingent_on"]),
                 sorted(opportunity.get("contingent_on", [])),
+            )
+        if "expect_desired" in spec:
+            # 0.2 draft (E-25): the desired claims each role asked, and how
+            # many were answered compatible or conditionally compatible.
+            self.check(
+                n, "desired", spec["expect_desired"], opportunity.get("desired") or {}
             )
         self.forbid(n, spec, opportunity)
 

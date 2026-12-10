@@ -1,5 +1,30 @@
 {
   "$defs": {
+    "DesiredTally": {
+      "additionalProperties": false,
+      "description": "Desired claims one role asked, and how many were answered\n`compatible` and `conditionally_compatible` (0.2 draft, E-25).",
+      "properties": {
+        "asked": {
+          "title": "Asked",
+          "type": "integer"
+        },
+        "compatible": {
+          "title": "Compatible",
+          "type": "integer"
+        },
+        "conditionally_compatible": {
+          "title": "Conditionally Compatible",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asked",
+        "compatible",
+        "conditionally_compatible"
+      ],
+      "title": "DesiredTally",
+      "type": "object"
+    },
     "IdentityStatus": {
       "description": "Per-side identity status carried in an Opportunity (Section 14.6).",
       "enum": [
@@ -68,6 +93,27 @@
       },
       "title": "Identity Status",
       "type": "object"
+    },
+    "desired": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/DesiredTally"
+          },
+          "propertyNames": {
+            "enum": [
+              "initiator",
+              "responder"
+            ]
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Desired"
     }
   },
   "required": [

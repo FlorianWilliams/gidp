@@ -4,6 +4,7 @@
       "description": "Optional features declared in SessionOpen (Section 14.1).",
       "enum": [
         "dependency_primitives",
+        "desired_claims",
         "multi_party"
       ],
       "title": "Feature",

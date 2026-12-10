@@ -433,6 +433,24 @@ MUTATIONS = (
         "                if isinstance(listed, list) else list(range(cells))",
         "                if False else list(range(cells))",
     ),
+    Mutation(
+        "a desired incompatible neither closes nor blocks the session (15.2, 17.2, E-25)",
+        "gidp/session.py",
+        "        return {p: r for p, r in self.results.items() if p not in self.desired}",
+        "        return dict(self.results)",
+    ),
+    Mutation(
+        "the Opportunity tallies the desired claims (14.6, E-25)",
+        "gidp/session.py",
+        "            desired=self.desired_tally() or None,",
+        "            desired=None,",
+    ),
+    Mutation(
+        "a desired claim travels only under its feature (14.1, E-25)",
+        "gidp/agent.py",
+        "        if Feature.DESIRED_CLAIMS in self.session.features:\n            return",
+        "        return",
+    ),
 )
 
 

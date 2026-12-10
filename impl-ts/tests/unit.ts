@@ -140,6 +140,27 @@ test('E-24: a point predicate is asked only at the candidates its manifest decla
  const open=JSON.parse(JSON.stringify(p));delete open.qualification.joint_predicates[0].wire.candidates;
  for(const x of edges)assert.equal(candidate({claim_id:'c',key:w.key,operator:w.operator,value:x} as any,open),true);
 });
+test('E-25: a desired claim counts only in the Opportunity tally, for every held set and every split',()=>{
+ const skills=['python','sql','go','rust'];const subsets=skills.reduce<string[][]>((acc,x)=>acc.concat(acc.map(s=>[...s,x])),[[]]);
+ for(const held of subsets)for(const desired of subsets){
+  const bus=new MemoryLink();
+  const A=bus.add('A',{authority:grants},{}),B=bus.add('B',{conditions:{role:'eng',skills:held},policy:{role:'session',skills:'session'},authority:grants},{});
+  const id=A.open('B',{purpose:'screening',features:['desired_claims']});bus.flush();
+  try{A.ask(id,[{key:'role',operator:'equals',value:'eng'},...skills.map(k=>({key:'skills',operator:'intersects',value:[k],...(desired.includes(k)?{desired:true}:{})}))]);}catch(e){if(!(e instanceof Error)||e.message!=='Terminal session')throw e;}
+  bus.flush();A.qualify(id);bus.flush();
+  const missing=skills.some(k=>!desired.includes(k)&&!held.includes(k)),c=`${held}|${desired}`;
+  const results=(messages(bus,'CompatibilityResponse')[0] as any).results.map((r:any)=>r.result);
+  assert.deepEqual(results,['compatible',...skills.map(k=>held.includes(k)?'compatible':'incompatible')],c);
+  const opportunity=messages(bus,'Opportunity')[0] as any;
+  if(missing){assert.equal(opportunity,undefined,c);continue;}
+  assert.equal(A.observe(id).state,'QUALIFIED',c);
+  const met=desired.filter(k=>held.includes(k)).length;
+  assert.deepEqual(opportunity.desired,desired.length?{initiator:{asked:desired.length,compatible:met,conditionally_compatible:0}}:undefined,c);
+ }
+ // Without the feature, the sender refuses to mark a claim desired.
+ const {A,id}=pair({},{conditions:{skills:['go']},policy:{skills:'session'}});
+ assert.throws(()=>A.ask(id,[{key:'skills',operator:'intersects',value:['go'],desired:true}]));
+});
 test('§14.7 handoff requires action and target-specific consent',()=>{
  const {A,bus,id}=pair({}, {conditions:{x:'yes'},policy:{x:'session'}});A.ask(id,[compatible()]);bus.flush();
  assert.throws(()=>A.handoff(id,{kind:'protocol',protocol_ref:'target'}));A.requestConsent(id,'handoff',['target']);bus.flush();assert.throws(()=>A.handoff(id,{kind:'protocol',protocol_ref:'other'}));A.handoff(id,{kind:'protocol',protocol_ref:'target'});bus.flush();assert.equal(A.observe(id).close_reason,'completed');assert.equal(messages(bus,'Handoff').length,1);
