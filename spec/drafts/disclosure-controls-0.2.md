@@ -1,5 +1,7 @@
 # Disclosure controls (0.2 draft, revision 1)
 
+Assembled into `spec/GIDP-0.2.md` (Sections 14, 17, 21.1, 24.3 and Appendix H). This draft stays as the record of the reasoning and of what was left out.
+
 Status: draft for GIDP 0.2. Section 24.3 of GIDP 0.1.2 remains normative
 until 0.2 is published. This draft collects what the reviews of the
 published releases found in the two controls that section recommends, the

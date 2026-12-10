@@ -1,5 +1,7 @@
 # The session model in three axes (0.2 draft, revision 7)
 
+Assembled into `spec/GIDP-0.2.md` (Sections 14, 17, 21.1, 24.3 and Appendix H). This draft stays as the record of the reasoning and of what was left out.
+
 Status: draft for GIDP 0.2. The 0.1 state machine (specification, Section
 17.2) remains normative until 0.2 is published. The reference
 implementation runs on this model with the 0.1 states kept as derived

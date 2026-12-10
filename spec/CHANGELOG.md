@@ -30,6 +30,14 @@ submitted as an Internet-Draft, the IETF datatracker archives each revision
 The reference implementation carries its own version and declares which
 specification version it implements; the two do not advance together.
 
+## 0.2 — draft, unpublished
+
+First minor revision of 0.1, assembled in `GIDP-0.2.md` from the three drafts
+under `drafts/`. It carries behaviour changes and new optional fields, so the
+wire token becomes `gidp/0.2`. Appendix H of the draft lists every change with
+the entry of `impl/SPEC-ISSUES.md` it comes from. Until it is published, 0.1.2
+remains the version to cite.
+
 ## 0.1.2 — 6 October 2026
 
 Second editorial revision of 0.1, from a review of 0.1.1 by a large language

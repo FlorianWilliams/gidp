@@ -1,5 +1,7 @@
 # Profile format: what the exploration verticals found (0.2 draft, revision 2)
 
+Assembled into `spec/GIDP-0.2.md` (Sections 14, 17, 21.1, 24.3 and Appendix H). This draft stays as the record of the reasoning and of what was left out.
+
 Status: draft for GIDP 0.2. `profiles/FORMAT.md` describes the format as
 it stands on this branch; this draft collects the questions it does not
 yet answer, found by running verticals beside the reference one, so that
