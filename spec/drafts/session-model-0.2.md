@@ -1,4 +1,4 @@
-# The session model in three axes (0.2 draft, revision 7)
+# The session model in three axes (0.2 draft, revision 8)
 
 Assembled into `spec/GIDP-0.2.md` (Sections 14, 17, 21.1, 24.3 and Appendix H). This draft stays as the record of the reasoning and of what was left out.
 
@@ -332,6 +332,23 @@ rather than each on its own) remains open until that object exists.
 Relaxing one-request-per-direction is the other deferral, above.
 
 ## What the reference implementation does today
+
+Since R-23, the reference re-evaluates by itself. The session takes the
+transition at the end of each event that changes the evaluation axis or
+empties a pending slot (a recorded disclosure or consent response, an
+expired request), and the Agent after each `CompatibilityResponse` it
+prepares or receives, once the response, its contingencies included, is
+recorded. On the initiator, the transition builds the Opportunity
+(`Agent.opportunity`), which the caller sends after the message whose
+event produced it, the order this section fixes. Before, the transition
+waited for a caller to ask for it: the harness and the examples did, and
+nothing in the library did, so a responder used alone never qualified.
+Property test: `impl/tests/test_qualification.py`, every exchange of up to
+three questions from either side over values that answer `compatible`,
+`conditionally_compatible`, `unknown` or `incompatible`; after every call
+the phase of each side is what the results that crossed the wire say. 190
+of the 584 exchanges failed before the change. The TypeScript engine
+already re-evaluated in `settle()`. Nothing in this section changes.
 
 The reference library takes the `incompatible` row above since E-19
 (`impl/SPEC-ISSUES.md`): the responder closes on the status it reports,

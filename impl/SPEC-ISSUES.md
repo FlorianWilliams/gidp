@@ -1829,16 +1829,37 @@ applies the budget or declines every claim on the budgeted attributes. The
 deployment requirements of Section 23 are left as written; they bind a
 deployment and are not tested.
 
-**R-22 — open. Supersession and the ledger** (F5). Whether a new version of
-a Standing Interest keeps the ledger is not decided. Keeping it when the
-value changes would make the value fall outside the stored model or let the
-ledger mix two values; resetting it reopens the probing it bounds. Recorded
-for the composition question of `spec/open-problems.md`.
+**R-22 — both, text proposed. Supersession and the ledger** (F5; settled
+12 December). The text
+did not say whether a new version of a Standing Interest keeps the ledger.
+A fresh ledger lets the Principal's own revision restore the budget; a
+kept surviving set that the new value is not in leaves no hypothesis that
+gives the new value's answer, and both implementations then raised a
+configuration error mid-session. Rule proposed in
+`spec/drafts/disclosure-controls-0.2.md`: a superseding version keeps the
+interest's identity and its ledger; where the new value lies in the
+surviving set, the set is kept; where it does not, the set restarts from
+the whole space and what it revealed stays spent. Property: every
+sequence of two questions, a supersession to any modelled value and a
+third question, on both implementations, against an oracle computing the
+surviving sets by brute force (`test_supersession.py`, 5,400 sequences;
+1,296 failed on each implementation before the change). Not yet moved
+into `spec/GIDP-0.2.md`.
 
-**R-23 — known deviation. The reference does not qualify by itself** (F6).
-`qualify()` is called by the harness and the examples, not by the Agent
-after each evaluation as Section 17.3 asks. The TypeScript engine does it.
-Not changed in 0.2.
+**R-23 — reference. The reference did not qualify by itself** (F6; settled
+12 December).
+`qualify()` was called by the harness and the examples, not by the
+library after each event as Section 17.3 asks, so a responder used alone
+never qualified. The session now takes the transition at the end of each
+event that changes the evaluation or empties a pending slot, and the
+Agent after each `CompatibilityResponse` it prepares or receives; the
+initiator builds its Opportunity on the transition (`Agent.opportunity`).
+`qualify()` remains, and says whether the session has qualified. Property:
+every exchange of up to three questions from either side; after every
+call, each side's phase is what the results on the wire say
+(`test_qualification.py`, 584 exchanges, 190 failing before the change).
+The harness, the corpus runner and the examples no longer trigger the
+transition. No text change: Section 17.3 already says this.
 
 **R-24 — note. The default class and coarsening** (F7). Under the default
 `evaluation_only` class, a session on unclassified attributes cannot

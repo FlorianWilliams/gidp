@@ -1,4 +1,4 @@
-# Disclosure controls (0.2 draft, revision 1)
+# Disclosure controls (0.2 draft, revision 2)
 
 Assembled into `spec/GIDP-0.2.md` (Sections 14, 17, 21.1, 24.3 and Appendix H). This draft stays as the record of the reasoning and of what was left out.
 
@@ -147,6 +147,44 @@ the guarantee and not in a separate section.
 **Persistence.** The 0.1 requirements stand unchanged: one ledger per
 Standing Interest, surviving new sessions, restarts and replicas, with
 concurrent requests reserved against the same balance.
+
+**Supersession (R-22).** Section 17.1 lets a Principal supersede a
+Standing Interest by a new version, and the text did not say whether the
+new version keeps the ledger. Starting a fresh one would let the
+Principal's own revision restore the budget, and an unchanged value would
+then be narrowed twice. Keeping the surviving set unconditionally breaks
+the other way: when the new value is one the answers given so far are not
+true of, no surviving hypothesis gives the answer the new value gives, and
+the budget can only raise, mid-session, the error Section 24.3 forbids to
+surface there. The rule proposed, per budgeted attribute:
+
+- A superseding version keeps the Standing Interest's identity and
+  continues its ledger. A new Standing Interest, with a new identity, has
+  a new ledger; nothing in the protocol can tell the two apart, and the
+  text says which one a revision is.
+- Where the new value lies in the surviving set, the set is kept: every
+  answer given so far is exactly as true of the new value as of the old
+  one, and tells the querent exactly as much about it.
+- Where it does not, those answers were about a value no longer held.
+  What they revealed stays spent: the surviving set restarts from the
+  whole hypothesis space, and the new value has only what remains of the
+  budget, `bits - spent`.
+
+The bound this gives is the sum, over the stretches between two such
+restarts, of what was revealed about the value held during each; it
+equals the budget at most. It does not bound what the earlier answers
+tell about the new value through the relation between old and new values,
+which is a correlation of the kind Section 24.3 already leaves outside
+the budget. The drift paragraph of Section 24.3 is unaffected, and a
+Principal gains no budget by revising.
+
+Property test: `impl/tests/test_supersession.py`, every sequence of two
+questions, a supersession to any modelled value and a third question, on
+both implementations, against an oracle that computes the surviving sets
+by brute force. Before the change, 1,296 of the 5,400 sequences failed on
+each implementation: a configuration error mid-session where the value
+left the surviving set, and in Python a budget the posterior no longer
+measured.
 
 ## The hypothesis space a profile declares (E-18)
 
@@ -300,6 +338,10 @@ so where they cite them.
    requester.
 6. Conformance: the cell property test and the zero-bit budget test become
    conformance scenarios, runnable against any implementation.
+7. Section 24.3, persistence, and Section 17.1: a superseding version
+   keeps the Standing Interest's identity and its ledger; a surviving set
+   that the new value is not in restarts from the whole space, and what it
+   revealed stays spent (R-22).
 
 ## Open questions
 
@@ -329,8 +371,9 @@ budget substitutes candidates where the evaluator reads them, dependency
 primitives included; `baselines/frontier.py` calls the shipped lattice.
 On this branch since E-18: a profile's budget is applied, over the
 hypothesis space the manifest declares (declared edges or a width; bands
-of cells for a `range`), one ledger per profile and Standing Interest held
-in memory, and the validator checks that every candidate of a joint
+of cells for a `range`), one ledger per Standing Interest held in memory
+and shared by every profile that budgets the attribute (R-08), continued by
+a superseding version under the rule above (R-22), and the validator checks that every candidate of a joint
 predicate fits the budget. Not yet implemented: total domains, enumerated
 domains, points for `range` attributes under a lattice, a lattice over
 declared edges, a ledger that survives restarts and replicas, the quota

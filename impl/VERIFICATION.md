@@ -46,6 +46,8 @@ value is rebuilt and the same claims are replayed through the real Agent.
 | Handoff, Opportunity, consent scope, the shared ledger, `allowed_results`, dependency claims without the feature, and qualification in each side's view | 14.3, 14.5, 14.6, 14.7, 19.1, 24.3 | `test_session_rules.py` | R-06 to R-09, R-11, R-14 |
 | A request names no value its sender holds; the core's identifying attributes; `equals`, on both implementations | 10.6, 14.2, 14.3 | `test_claim_reading.py` | R-12, R-13, R-15 |
 | A `never` attribute is answered as one not held | 10.3 | `test_manifest_fields.py`, `test_review_findings.py` | R-10 |
+| Each side qualifies by itself before its next message, as the results on the wire say | 17.3 | `test_qualification.py` | R-23 |
+| A superseding version never restores the budget, and never raises mid-session, on both implementations | 17.1, 24.3 | `test_supersession.py` | R-22 |
 
 Each row was checked by restoring the defective code and confirming that
 the test fails.

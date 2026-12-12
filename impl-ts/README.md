@@ -102,6 +102,13 @@ implementations against each other found in December 2026.
   the agent holds for that key as `local` or gated, whole or as a pinned
   point, as the reference does (R-15). Each is tested from the reference's
   suite, against the same oracle, through `impl/tests/support/`.
+- R-22, in `src/budget.ts` and `src/agent.ts`: the ledger is told the
+  value held. A superseding version keeps the interest's id and the
+  ledger; where the value is no longer among the surviving hypotheses,
+  they restart from the whole space and what they revealed stays spent,
+  instead of a `ConfigurationError` mid-session. Tested from the
+  reference's suite (`impl/tests/test_supersession.py`) through
+  `impl/tests/support/ts_supersession.ts`.
 
 Apart from those, nothing in `src/` other than the blind runner, and
 nothing in `tests/` other than the tests and fixture named above and
