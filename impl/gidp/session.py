@@ -201,7 +201,12 @@ class Session:
     dependency_visibility: Callable[[], str] | None = None
     #: request_id -> True while a request is undischarged (Section 14).
     open_requests: dict[str, str] = field(default_factory=dict)
+    #: Set on the transition to QUALIFIED, on either side; on the
+    #: initiator's, the transition and the Opportunity are one event.
     opportunity_emitted: bool = False
+    #: Called once, on the initiator's transition, to build the Opportunity
+    #: as the evaluation stands at that moment (Sections 14.6, 17.3).
+    on_qualified: Callable[[], None] | None = None
     #: Section 14.6: the session_status the peer last reported in a
     #: CompatibilityResponse. Qualification is the conjunction of both
     #: sides' entry conditions, and this is the initiator's view of the
@@ -478,6 +483,7 @@ class Session:
                 self._discharge(response.request_ref)
             del self.pending_requests[direction]
         self.outstanding_requires.discard(response.attribute)
+        self.qualify()
 
     def record_consent(
         self, response: ConsentResponse, *, discharge: bool = True
@@ -497,6 +503,7 @@ class Session:
             # which a Handoff may leave. The fact is per direction: a grant
             # in one directional view does not make the other CONSENTED.
             self.post_qualification_consents.add(direction)
+        self.qualify()
 
     def expire_request(
         self, request_id: str, claim_ids: Iterable[str] = ()
@@ -522,6 +529,7 @@ class Session:
                 del self.pending_requests[SENT]
         self.note_unanswered(SENT, claim_ids)
         self.pending_supersedes.pop(request_id, None)
+        self.qualify()
 
     def note_unanswered(self, direction: str, claim_ids: Iterable[str]) -> None:
         """Record claims that stand without a result: our own expired
@@ -637,17 +645,22 @@ class Session:
         return SessionStatus.POTENTIALLY_COMPATIBLE if qualifies else SessionStatus.OPEN
 
     def qualify(self) -> bool:
-        """Apply the EXPLORING -> QUALIFIED transition if the status warrants.
+        """Take the EXPLORING -> QUALIFIED transition if it is due, and say
+        whether the session has qualified.
 
-        Returns True exactly once per session, on the transition that
-        produces the Opportunity (Sections 14.6, 17.2). ``status()`` already
-        requires the pending axis empty and the phase EXPLORING, so a
-        qualification reached mid-wait defers and is recomputed at the
-        return.
+        Section 17.3: after every event that changes the evaluation or
+        empties a pending slot, and before any further message, a side
+        re-evaluates the entry conditions. The session calls this itself at
+        the end of each such event, and the Agent after each response it
+        prepares or receives; a caller never needs to (review of the 0.2 draft, R-23).
+        The transition is taken at most once (Sections 14.6, 17.2).
+        ``status()`` already requires the pending axis empty and the phase
+        EXPLORING, so a qualification reached mid-wait defers and is
+        recomputed at the return.
         """
-        if self.status() is not SessionStatus.POTENTIALLY_COMPATIBLE:
-            return False
         if self.opportunity_emitted:
+            return True
+        if self.status() is not SessionStatus.POTENTIALLY_COMPATIBLE:
             return False
         if (
             self.is_initiator
@@ -664,6 +677,8 @@ class Session:
             return False
         self.phase = Phase.QUALIFIED
         self.opportunity_emitted = True
+        if self.is_initiator and self.on_qualified is not None:
+            self.on_qualified()
         return True
 
     def fail_incompatible(self) -> None:

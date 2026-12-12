@@ -119,7 +119,6 @@ class Corpus:
         self.pending_disclosure: tuple | None = None
         self.pending_consent: tuple | None = None
         self.held_ask: tuple | None = None
-        self.transitions = {name: 0 for name in self.agents}
 
     def run(self, steps: list[dict]) -> None:
         for i, step in enumerate(steps):
@@ -253,12 +252,10 @@ class Corpus:
 
         if "qualify" in step:
             # E-08: `expect` is whether the side is QUALIFIED after this
-            # step. This implementation triggers the transition here; one
-            # that re-evaluates on its own may treat the step as a no-op.
+            # step. This implementation re-evaluates on its own after every
+            # event (Section 17.3; R-23), so the step only reads the phase.
             spec = step["qualify"]
             session = self.agents[spec["role"]].session
-            if session.qualify():
-                self.transitions[spec["role"]] += 1
             got = session.phase is Phase.QUALIFIED
             assert got is spec["expect"], (
                 f"{label}: QUALIFIED after qualify -> {got}, expected {spec['expect']}"
@@ -270,7 +267,7 @@ class Corpus:
             # initiator's transition and its Opportunity are one event:
             # the count of transitions is the count of emissions.
             spec = step["opportunities"]
-            got = self.transitions[spec["role"]]
+            got = int(self.agents[spec["role"]].session.opportunity_emitted)
             assert got == spec["expect"], (
                 f"{label}: {got} Opportunities emitted, expected {spec['expect']}"
             )

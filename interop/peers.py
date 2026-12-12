@@ -145,6 +145,13 @@ class PyPeer:
         try:
             result = getattr(self, "op_" + cmd["op"])(cmd, out, notes) or {}
             reply = {"ok": True, **result}
+            # Section 17.3: the Agent qualifies by itself on the event; the
+            # initiator's Opportunity follows the message that produced it.
+            if self.agent is not None and self.agent.opportunity is not None and (
+                not self.opportunities
+            ):
+                out.append(self.agent.opportunity)
+                self.opportunities += 1
         except (ProtocolError, Refused) as error:
             reply = {"ok": False, "refused": str(error)}
         except BudgetDomainError as error:
@@ -358,9 +365,8 @@ class PyPeer:
         levels[Authority[cmd["level"]]] = _authority_value(cmd["value"])
 
     def op_qualify(self, cmd, out, notes):
-        if self.session.qualify() and self.session.is_initiator:
-            out.append(self._build_opportunity())
-            self.opportunities += 1
+        # The reference re-evaluates after every event (Section 17.3,
+        # R-23); the step only reads the phase.
         return {"qualified": self.session.phase is Phase.QUALIFIED}
 
     def _build_opportunity(self) -> Opportunity:

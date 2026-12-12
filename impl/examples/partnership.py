@@ -42,7 +42,6 @@ from gidp.vocab import (  # noqa: E402
     ConsentStatus,
     Feature,
     Gate,
-    IdentityStatus,
     Surface,
 )
 
@@ -221,6 +220,7 @@ def run(verbose: bool = True) -> tuple[Agent, Agent, Wire]:
         pre_approved={"principal_name"},
     )
 
+    a.opportunity_structure = "distribution partnership: last mile x customs clearance"
     opened = wire.send(
         "Logis.",
         a.open_session(
@@ -248,17 +248,10 @@ def run(verbose: bool = True) -> tuple[Agent, Agent, Wire]:
         show("A -> B", request)
         show("B -> A", response)
 
-    b.session.qualify()
-    opportunity = None
-    if a.session.qualify():
-        opportunity = a.session.build_opportunity(
-            structure="distribution partnership: last mile x customs clearance",
-            expires_at=_in(21),
-            identity_status={
-                "initiator": IdentityStatus.NOT_REQUESTED,
-                "responder": IdentityStatus.NOT_REQUESTED,
-            },
-        )
+    # Section 17.3: the Agent qualified on the response it received,
+    # and built its Opportunity on the transition.
+    opportunity = a.opportunity
+    if opportunity is not None:
         wire.send("Logis.", opportunity)
         if verbose:
             show("A -> B", opportunity)

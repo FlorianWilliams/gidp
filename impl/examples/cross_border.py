@@ -40,7 +40,6 @@ from gidp.vocab import (  # noqa: E402
     ConsentAction,
     ConsentStatus,
     Gate,
-    IdentityStatus,
     Surface,
 )
 
@@ -235,6 +234,7 @@ def main() -> None:
     print("Stage 3  Session initiation (Section 14.1)")
     print(LINE)
 
+    a.opportunity_structure = "minority investment + distribution agreement"
     open_msg = wire.send(
         "A", a.open_session("opaque-session-1", purpose="strategic_transaction")
     )
@@ -300,16 +300,10 @@ def main() -> None:
     print(LINE)
 
     say("A", f"session_status = {a.session.status().value}")
-    b.session.qualify()
-    if a.session.qualify():
-        opportunity = a.session.build_opportunity(
-            structure="minority investment + distribution agreement",
-            expires_at=_in(7),
-            identity_status={
-                "initiator": IdentityStatus.NOT_REQUESTED,
-                "responder": IdentityStatus.NOT_REQUESTED,
-            },
-        )
+    # Section 17.3: the Agent qualified on the response it received,
+    # and built its Opportunity on the transition.
+    opportunity = a.opportunity
+    if opportunity is not None:
         wire.send("A", opportunity)
         show("A -> B", opportunity)
 

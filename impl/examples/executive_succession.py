@@ -49,7 +49,6 @@ from gidp.vocab import (  # noqa: E402
     ConsentAction,
     ConsentStatus,
     Gate,
-    IdentityStatus,
     Surface,
 )
 
@@ -208,6 +207,7 @@ def run(verbose: bool = True) -> tuple[Agent, Agent, Wire]:
         pre_approved={"principal_name"},
     )
 
+    b.opportunity_structure = "executive succession, Paris, B2B software"
     opened = wire.send(
         "Board", b.open_session("succession-1", purpose="executive_role")
     )
@@ -222,18 +222,10 @@ def run(verbose: bool = True) -> tuple[Agent, Agent, Wire]:
         show("B -> C", request)
         show("C -> B", response)
 
-    c.session.qualify()
-    qualified = b.session.qualify()
-    opportunity = None
-    if qualified:
-        opportunity = b.session.build_opportunity(
-            structure="executive succession, Paris, B2B software",
-            expires_at=_in(14),
-            identity_status={
-                "initiator": IdentityStatus.NOT_REQUESTED,
-                "responder": IdentityStatus.NOT_REQUESTED,
-            },
-        )
+    # Section 17.3: the Agent qualified on the response it received,
+    # and built its Opportunity on the transition.
+    opportunity = b.opportunity
+    if opportunity is not None:
         wire.send("Board", opportunity)
         if verbose:
             show("B -> C", opportunity)

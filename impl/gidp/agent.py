@@ -35,6 +35,7 @@ from .objects import (
     Handoff,
     HandoffTarget,
     NextBlock,
+    Opportunity,
     SessionAccept,
     SessionClose,
     SessionOpen,
@@ -62,6 +63,7 @@ from .vocab import (
     Feature,
     Gate,
     HandoffKind,
+    IdentityStatus,
     IntendedUse,
     NextAction,
     Retention,
@@ -135,6 +137,17 @@ class Agent:
     )
 
     session: Session | None = None
+    #: The Opportunity this Agent emitted as initiator, built on the
+    #: transition itself (Sections 14.6, 17.3). The caller transmits it
+    #: after the message whose event produced it. None until then, and
+    #: always None on the responder, which emits none.
+    opportunity: Opportunity | None = None
+    #: The Opportunity's `structure`, the candidate state transition as the
+    #: Principal describes it (Section 14.6); the session's purpose if unset.
+    opportunity_structure: str | None = None
+    #: Per side, the state of identity revelation as this Agent knows it,
+    #: carried in the Opportunity (Section 14.6).
+    identity_status: dict[str, IdentityStatus] = field(default_factory=dict)
     consents: SessionConsents = field(default_factory=SessionConsents)
     #: Section 14.7: target references covered by a granted `handoff`
     #: consent in this session.
@@ -188,10 +201,17 @@ class Agent:
         default_factory=dict
     )
     #: The ledgers themselves, one per Standing Interest whatever the
-    #: profile (Section 24.3; R-08): the posterior and the model of each
-    #: budgeted attribute, shared by every profile budget of the interest.
+    #: profile (Section 24.3; R-08): the posterior, the model and the bits
+    #: already spent on earlier values of each budgeted attribute, shared by
+    #: every profile budget of the interest. Keyed by the interest's id, so
+    #: that a superseding version, which keeps the id, inherits it (R-22).
     budget_ledgers: dict[
-        str, tuple[dict[str, set[int]], dict[str, tuple[tuple[Any, ...], float]]]
+        str,
+        tuple[
+            dict[str, set[int]],
+            dict[str, tuple[tuple[Any, ...], float]],
+            dict[str, float],
+        ],
     ] = field(default_factory=dict)
     #: The side this Agent takes under each profile that declares roles
     #: (FORMAT.md `profile.roles`; E-20), by profile id. Configuration, like
@@ -222,6 +242,11 @@ class Agent:
         session granted, recorded or held does not carry into a new one, even
         when the same Agent instance serves both."""
         self.consents = SessionConsents()
+        self.opportunity = None
+        self.identity_status = {
+            "initiator": IdentityStatus.NOT_REQUESTED,
+            "responder": IdentityStatus.NOT_REQUESTED,
+        }
         self.handoff_consents = set()
         self.granted_handoff_targets = set()
         self._consent_actions = {}
@@ -261,6 +286,7 @@ class Agent:
             expires_at=_soon(SESSION_MINUTES),
         )
         self.session.open(message)
+        self.session.on_qualified = lambda: self._emit_opportunity(purpose)
         self._apply_profile()
         self._note_own_dependencies()
         self._log("session_open", f"purpose={purpose} max_depth={max_depth.value}")
@@ -336,7 +362,9 @@ class Agent:
         for key in budgeted_bits(manifest):
             value = self.standing_interest.interest.conditions.get(key)
             space = hypothesis_space(manifest, key, role)
-            _, models = self.budget_ledgers.get(self.standing_interest.id, ({}, {}))
+            _, models, _ = self.budget_ledgers.get(
+                self.standing_interest.id, ({}, {}, {})
+            )
             known = models.get(key)
             if known is not None and known != (tuple(space), budgeted_bits(manifest)[key]):
                 raise BudgetDomainError(
@@ -396,8 +424,8 @@ class Agent:
         key = (profile, self.standing_interest.id)
         if key not in self.profile_budgets:
             bits = budgeted_bits(manifest)
-            posterior, models = self.budget_ledgers.setdefault(
-                self.standing_interest.id, ({}, {})
+            posterior, models, spent = self.budget_ledgers.setdefault(
+                self.standing_interest.id, ({}, {}, {})
             )
             self.profile_budgets[key] = ProfileBudget(
                 space=lambda k: hypothesis_space(
@@ -407,6 +435,7 @@ class Agent:
                 answer=self._result_for,
                 posterior=posterior,
                 models=models,
+                spent=spent,
             )
         return self.profile_budgets[key]
 
@@ -797,7 +826,27 @@ class Agent:
             # Section 17.2, "session_status reaches incompatible -> CLOSED",
             # from any stage (E-19). The requester sends the SessionClose.
             self.session.fail_incompatible()
+        else:
+            # Section 17.3: re-evaluated before any further message; the
+            # response that reports it is emitted first.
+            self.session.qualify()
         return response
+
+    def _side(self, *, mine: bool) -> str:
+        assert self.session is not None
+        return "initiator" if self.session.is_initiator == mine else "responder"
+
+    def _emit_opportunity(self, purpose: str) -> None:
+        """The initiator's transition and its Opportunity are one event
+        (Section 14.6): built here, as the evaluation stands at the
+        transition, for the caller to transmit (Section 17.3)."""
+        assert self.session is not None
+        self.opportunity = self.session.build_opportunity(
+            structure=self.opportunity_structure or purpose,
+            expires_at=_soon(SESSION_MINUTES),
+            identity_status={k: v.value for k, v in self.identity_status.items()},
+        )
+        self._log("opportunity_emitted", self.opportunity.structure)
 
     def _answer(
         self, evaluation: LocalEvaluation, *, over_budget: bool, exact: bool = False
@@ -849,6 +898,9 @@ class Agent:
                 reason=CloseReason.INCOMPATIBLE,
                 expires_at=_soon(),
             )
+        # Section 17.3: re-evaluated once the response, its contingencies
+        # included, is recorded.
+        self.session.qualify()
         return None
 
     def _mirror_dependencies(
@@ -1059,6 +1111,11 @@ class Agent:
         was for, which the response alone does not say.
         """
         assert self.session is not None
+        asked = self._consent_actions.get(response.request_ref)
+        if asked is not None and asked[0] is ConsentAction.REVEAL_IDENTITY:
+            self.identity_status[self._side(mine=False)] = IdentityStatus(
+                response.status.value
+            )
         self.session.record_consent(response, discharge=discharge)
         if response.status is ConsentStatus.PENDING_PRINCIPAL_APPROVAL:
             return  # provisional: the request is not discharged (Section 14)
@@ -1132,6 +1189,8 @@ class Agent:
         self, request: ConsentRequest, status: ConsentStatus, scope: list[str]
     ) -> ConsentResponse:
         assert self.session is not None
+        if request.action is ConsentAction.REVEAL_IDENTITY:
+            self.identity_status[self._side(mine=True)] = IdentityStatus(status.value)
         return ConsentResponse(
             session_id=self.session.session_id,
             request_ref=request.request_id,

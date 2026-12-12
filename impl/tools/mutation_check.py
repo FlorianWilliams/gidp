@@ -577,6 +577,48 @@ MUTATIONS = (
         '        if claim.value == held or any(p in held_points for p in _points(claim.value)):',
         '        if claim.value == held:',
     ),
+    Mutation(
+        'the responder qualifies on the response it prepares (17.3, R-23)',
+        'gidp/agent.py',
+        '            # response that reports it is emitted first.\n            self.session.qualify()',
+        '            # response that reports it is emitted first.\n            pass',
+    ),
+    Mutation(
+        'the requester qualifies on the response it records (17.3, R-23)',
+        'gidp/agent.py',
+        '        # included, is recorded.\n        self.session.qualify()',
+        '        # included, is recorded.\n        pass',
+    ),
+    Mutation(
+        'a recorded disclosure response re-evaluates qualification (17.3, R-23)',
+        'gidp/session.py',
+        '        self.outstanding_requires.discard(response.attribute)\n        self.qualify()',
+        '        self.outstanding_requires.discard(response.attribute)',
+    ),
+    Mutation(
+        'a recorded consent response re-evaluates qualification (17.3, R-23)',
+        'gidp/session.py',
+        '            self.post_qualification_consents.add(direction)\n        self.qualify()',
+        '            self.post_qualification_consents.add(direction)',
+    ),
+    Mutation(
+        'the initiator builds its Opportunity on the transition (14.6, R-23)',
+        'gidp/session.py',
+        '        if self.is_initiator and self.on_qualified is not None:',
+        '        if False:',
+    ),
+    Mutation(
+        'a value outside the surviving set restarts it, its bits spent (24.3, R-22)',
+        'gidp/auditing.py',
+        '        if index is not None and index not in alive:',
+        '        if False:',
+    ),
+    Mutation(
+        'bits spent on an earlier value count against the budget (24.3, R-22)',
+        'gidp/auditing.py',
+        '        prior = log2(len(space)) + self.spent.get(claim.key, 0.0)',
+        '        prior = log2(len(space))',
+    ),
 )
 
 

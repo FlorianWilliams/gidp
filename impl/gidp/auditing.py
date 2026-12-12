@@ -259,6 +259,26 @@ class ProfileBudget:
     #: The model each attribute's ledger was opened under: its hypothesis
     #: space and its bits. A ledger is never reset by a changed model.
     models: dict[str, tuple[tuple[Any, ...], float]] = field(default_factory=dict)
+    #: Bits revealed about values this Standing Interest no longer holds
+    #: (R-22). A superseding version keeps the interest's id and its ledger.
+    #: Where its value is one every answer so far is still true of, the
+    #: surviving set stands and nothing is added; where it is not, those
+    #: answers were about another value: what they revealed stays spent,
+    #: and the surviving set restarts from the whole space.
+    spent: dict[str, float] = field(default_factory=dict)
+
+    def _follow(self, interest: StandingInterest, key: str) -> None:
+        space = self._space(key)
+        if not space:
+            return
+        value = interest.interest.conditions.get(key)
+        index = space.index(value) if value in space else None
+        alive = self._alive(key)
+        if index is not None and index not in alive:
+            self.spent[key] = self.spent.get(key, 0.0) + log2(len(space)) - log2(
+                len(alive)
+            )
+            self.posterior[key] = set(range(len(space)))
 
     def _space(self, key: str) -> tuple[Any, ...] | None:
         if key not in self.bits:
@@ -310,14 +330,15 @@ class ProfileBudget:
         space = self._space(key)
         if not space:
             return 0.0
-        return log2(len(space)) - log2(len(self._alive(key)))
+        return self.spent.get(key, 0.0) + log2(len(space)) - log2(len(self._alive(key)))
 
     def admits(self, claim: Claim, interest: StandingInterest) -> bool:
         space = self._space(claim.key)
         if space is None:
             return True
         self._check_domain(interest, claim.key)
-        prior = log2(len(space))
+        self._follow(interest, claim.key)
+        prior = log2(len(space)) + self.spent.get(claim.key, 0.0)
         limit = self.bits.get(claim.key, 0.0) + 1e-9
         # The manifest's figure is a ceiling; the Principal may set a lower
         # one in its own policy, fixed before any session.
@@ -334,6 +355,7 @@ class ProfileBudget:
     ) -> None:
         if self._space(claim.key) is None or result is ClaimResult.DECLINED:
             return
+        self._follow(interest, claim.key)
         part = self._partition(claim, interest).get(result)
         if not part:
             raise BudgetDomainError(

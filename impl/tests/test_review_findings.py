@@ -506,6 +506,8 @@ def test_probing_after_qualification_does_not_revise_the_opportunity():
     and produces no second Opportunity; re-evaluation is a new session."""
     a, b = _pair()
     _qualify_both(a, b)
+    emitted = a.opportunity
+    assert emitted is not None
     opportunity = a.session.build_opportunity(
         structure="x", expires_at=_soon(), identity_status={}
     )
@@ -517,8 +519,9 @@ def test_probing_after_qualification_does_not_revise_the_opportunity():
     assert response.results[0].result is not ClaimResult.COMPATIBLE
     assert a.session.state is SessionState.QUALIFIED
     assert b.session.state is SessionState.QUALIFIED
-    assert a.session.qualify() is False, "qualification is reached at most once"
-    assert b.session.qualify() is False
+    # Qualification is reached at most once: the Opportunity the initiator
+    # emitted on the transition is not rebuilt.
+    assert a.opportunity is emitted
     again = a.session.build_opportunity(
         structure="x", expires_at=_soon(), identity_status={}
     )
@@ -631,11 +634,10 @@ def test_qualification_reached_while_a_disclosure_is_pending_defers():
     # The terminal response returns the session to PROBING...
     response = b.handle_disclosure_request(request)
     a.session.record_disclosure(response)
-    assert a.session.state is SessionState.PROBING
-    # ...where the transition fires, once.
-    assert a.session.qualify() is True
+    # ...and the transition fires on that event, before any further message
+    # (Section 17.3), once.
     assert a.session.state is SessionState.QUALIFIED
-    assert a.session.qualify() is False
+    assert a.opportunity is not None
 
 
 def test_a_result_arriving_during_the_wait_counts_at_the_return():
@@ -883,11 +885,14 @@ def test_an_unanswered_question_blocks_qualification():
     proposition: no Opportunity over it. Expiry discharges the request
     without making it a result."""
     a, b = _pair()
-    _exchange(a, b, [Claim(key="domain", operator=ClaimOperator.INTERSECTS,
-                           value=["enterprise_software"])])
+    first = a.ask([Claim(key="domain", operator=ClaimOperator.INTERSECTS,
+                         value=["enterprise_software"])])
     # A second question leaves A's side; B holds it (no response yet).
     a.ask([Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
                  value="value")])
+    # The answer to the first arrives: A re-evaluates (17.3) and must not
+    # qualify over the second.
+    a.receive_compatibility_response(b.handle_compatibility_request(first), first)
     assert a.session.status() is SessionStatus.OPEN
     assert a.session.qualify() is False, (
         "an Opportunity must not be emitted while our own question is "
@@ -1002,15 +1007,16 @@ def test_an_expired_question_blocks_until_superseded():
     remains unresolved and blocks qualification; the 0.2 extension lets
     its own sender supersede it, which restores the path."""
     a, b = _pair()
-    _exchange(a, b, [Claim(key="domain", operator=ClaimOperator.INTERSECTS,
-                           value=["enterprise_software"])])
+    first = a.ask([Claim(key="domain", operator=ClaimOperator.INTERSECTS,
+                         value=["enterprise_software"])])
     held = a.ask([Claim(key="open_attribute", operator=ClaimOperator.EQUALS,
                         value="value")])
     claim_id = held.claims[0].claim_id
-    a.session.expire_request(held.request_id, claim_ids=[claim_id])
     # B received and holds the question: its own view records it
     # unanswered too (Section 16.3), and must not qualify over it.
     b.session.note_unanswered("received", [claim_id])
+    a.receive_compatibility_response(b.handle_compatibility_request(first), first)
+    a.session.expire_request(held.request_id, claim_ids=[claim_id])
     assert a.session.qualify() is False, (
         "an expired unanswered question still blocks qualification"
     )

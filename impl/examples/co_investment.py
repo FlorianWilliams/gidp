@@ -44,7 +44,6 @@ from gidp.vocab import (  # noqa: E402
     ConsentStatus,
     Feature,
     Gate,
-    IdentityStatus,
     Surface,
 )
 
@@ -220,6 +219,7 @@ def run(verbose: bool = True) -> tuple[Agent, Agent, Wire]:
         pre_approved={"principal_name"},
     )
 
+    co.opportunity_structure = "series B participation, contingent on a lead"
     opened = wire.send(
         "Company",
         co.open_session(
@@ -238,17 +238,10 @@ def run(verbose: bool = True) -> tuple[Agent, Agent, Wire]:
         show("Co -> Of", request)
         show("Of -> Co", response)
 
-    fo.session.qualify()
-    opportunity = None
-    if co.session.qualify():
-        opportunity = co.session.build_opportunity(
-            structure="series B participation, contingent on a lead",
-            expires_at=_in(30),
-            identity_status={
-                "initiator": IdentityStatus.NOT_REQUESTED,
-                "responder": IdentityStatus.NOT_REQUESTED,
-            },
-        )
+    # Section 17.3: the Agent qualified on the response it received,
+    # and built its Opportunity on the transition.
+    opportunity = co.opportunity
+    if opportunity is not None:
         wire.send("Company", opportunity)
         if verbose:
             show("Co -> Of", opportunity)

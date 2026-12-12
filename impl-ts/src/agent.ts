@@ -234,7 +234,7 @@ export class Agent {
      const evaluate=(value:JSONValue|undefined)=>coarsen(truthful(c,held(s.profile,c.key,this.options.profileRole,value),s.profile,hierarchy(this.interest,s.profile,c.key)),this.options.coarsenEvaluationOnly===false&&cls==='evaluation_only'?'session':cls,r.allowed_results);
      const bits=s.profile.budget?.bits_per_attribute?.[c.key];
      if(bits!==undefined){
-      if(this.options.budget){const decision=this.options.budget.decide(this.interest.id,c.key,this.options.budgetDomains?.[c.key],bits,h=>evaluate(h),()=>evaluate(valueOf(this.interest,c.key)));result=decision.result;if(decision.reason)this.note('budget',{request_id:r.request_id,claim_id:c.claim_id,reason:decision.reason});}
+      if(this.options.budget){const decision=this.options.budget.decide(this.interest.id,c.key,this.options.budgetDomains?.[c.key],bits,h=>evaluate(h),()=>evaluate(valueOf(this.interest,c.key)),valueOf(this.interest,c.key));result=decision.result;if(decision.reason)this.note('budget',{request_id:r.request_id,claim_id:c.claim_id,reason:decision.reason});}
       else{result='declined';this.note('budget',{request_id:r.request_id,reason:'D07: durable budget unavailable'});}
      }else if(external){
       const base=truthful(c,held(s.profile,c.key,this.options.profileRole,valueOf(this.interest,c.key)),s.profile,hierarchy(this.interest,s.profile,c.key));
