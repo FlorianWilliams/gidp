@@ -1829,13 +1829,13 @@ applies the budget or declines every claim on the budgeted attributes. The
 deployment requirements of Section 23 are left as written; they bind a
 deployment and are not tested.
 
-**R-22 — both, text proposed. Supersession and the ledger** (F5; settled
+**R-22 — both, text. Supersession and the ledger** (F5; settled
 12 December). The text
 did not say whether a new version of a Standing Interest keeps the ledger.
 A fresh ledger lets the Principal's own revision restore the budget; a
 kept surviving set that the new value is not in leaves no hypothesis that
 gives the new value's answer, and both implementations then raised a
-configuration error mid-session. Rule proposed in
+configuration error mid-session. Rule, reasoned in
 `spec/drafts/disclosure-controls-0.2.md`: a superseding version keeps the
 interest's identity and its ledger; where the new value lies in the
 surviving set, the set is kept; where it does not, the set restarts from
@@ -1843,8 +1843,8 @@ the whole space and what it revealed stays spent. Property: every
 sequence of two questions, a supersession to any modelled value and a
 third question, on both implementations, against an oracle computing the
 surviving sets by brute force (`test_supersession.py`, 5,400 sequences;
-1,296 failed on each implementation before the change). Not yet moved
-into `spec/GIDP-0.2.md`.
+1,296 failed on each implementation before the change). Sections 17.1 and
+24.3 of `spec/GIDP-0.2.md` state the rule.
 
 **R-23 — reference. The reference did not qualify by itself** (F6; settled
 12 December).

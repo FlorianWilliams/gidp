@@ -148,7 +148,8 @@ the guarantee and not in a separate section.
 Standing Interest, surviving new sessions, restarts and replicas, with
 concurrent requests reserved against the same balance.
 
-**Supersession (R-22).** Section 17.1 lets a Principal supersede a
+**Supersession (R-22; adopted, Sections 17.1 and 24.3 of
+`GIDP-0.2.md`).** Section 17.1 lets a Principal supersede a
 Standing Interest by a new version, and the text did not say whether the
 new version keeps the ledger. Starting a fresh one would let the
 Principal's own revision restore the budget, and an unchanged value would

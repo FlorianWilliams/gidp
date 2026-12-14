@@ -45,7 +45,9 @@ missing value and a second model and is checked before any session; a `never`
 attribute is answered as one not held; `equals`, the private values a request
 may not name, the core's identifying attributes and dependency claims without
 the feature are defined; the signals the budget does not bound are listed;
-references to 0.1 left in the normative text now name this document.
+references to 0.1 left in the normative text now name this document;
+a superseding version of a Standing Interest keeps its budget ledger and
+never restores spent budget (R-22).
 
 ## 0.1.2 — 6 October 2026
 
